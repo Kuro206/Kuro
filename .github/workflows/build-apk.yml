@@ -1,4 +1,4 @@
-name: Build Kuros Study APK
+name: Build Kuro study APK
 on:
   workflow_dispatch:
   push:
@@ -24,9 +24,9 @@ jobs:
           gradle-version: '8.10.2'
       - run: gradle --no-daemon --stacktrace assembleDebug
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk 'Kuros Study.apk'
+        run: cp app/build/outputs/apk/debug/app-debug.apk 'Kuro study.apk'
       - uses: actions/upload-artifact@v4
         with:
-          name: Kuros Study
-          path: Kuros Study.apk
+          name: Kuro study
+          path: Kuro study.apk
           if-no-files-found: error
