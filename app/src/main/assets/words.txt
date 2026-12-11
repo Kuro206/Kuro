@@ -1,0 +1,50 @@
+先生|せんせい|Guru;学生|がくせい|Pelajar;会社員|かいしゃいん|Karyawan;医者|いしゃ|Dokter;大学|だいがく|Universitas
+本|ほん|Buku;辞書|じしょ|Kamus;新聞|しんぶん|Koran;時計|とけい|Jam;傘|かさ|Payung
+教室|きょうしつ|Ruang kelas;食堂|しょくどう|Kantin;事務所|じむしょ|Kantor;受付|うけつけ|Resepsionis;部屋|へや|Kamar
+起きます|おきます|Bangun;寝ます|ねます|Tidur;働きます|はたらきます|Bekerja;銀行|ぎんこう|Bank;図書館|としょかん|Perpustakaan
+行きます|いきます|Pergi;来ます|きます|Datang;帰ります|かえります|Pulang;電車|でんしゃ|Kereta;飛行機|ひこうき|Pesawat
+食べます|たべます|Makan;飲みます|のみます|Minum;読みます|よみます|Membaca;書きます|かきます|Menulis;買います|かいます|Membeli
+切ります|きります|Memotong;送ります|おくります|Mengirim;貸します|かします|Meminjamkan;借ります|かります|Meminjam;教えます|おしえます|Mengajar
+有名|ゆうめい|Terkenal;親切|しんせつ|Baik hati;静か|しずか|Tenang;新しい|あたらしい|Baru;高い|たかい|Tinggi
+好き|すき|Suka;嫌い|きらい|Tidak suka;上手|じょうず|Mahir;料理|りょうり|Masakan;音楽|おんがく|Musik
+犬|いぬ|Anjing;猫|ねこ|Kucing;冷蔵庫|れいぞうこ|Kulkas;上|うえ|Atas;隣|となり|Sebelah
+一つ|ひとつ|Satu benda;二つ|ふたつ|Dua benda;一人|ひとり|Satu orang;切手|きって|Perangko;兄弟|きょうだい|Saudara
+簡単|かんたん|Mudah;近い|ちかい|Dekat;遠い|とおい|Jauh;季節|きせつ|Musim;天気|てんき|Cuaca
+遊びます|あそびます|Bermain;泳ぎます|およぎます|Berenang;迎えます|むかえます|Menjemput;結婚します|けっこんします|Menikah;欲しい|ほしい|Ingin memiliki
+消します|けします|Mematikan;開けます|あけます|Membuka;閉めます|しめます|Menutup;待ちます|まちます|Menunggu;手伝います|てつだいます|Membantu
+立ちます|たちます|Berdiri;座ります|すわります|Duduk;使います|つかいます|Menggunakan;作ります|つくります|Membuat;住みます|すみます|Tinggal
+乗ります|のります|Naik;降ります|おります|Turun;浴びます|あびます|Mandi;入れます|いれます|Memasukkan;若い|わかい|Muda
+覚えます|おぼえます|Mengingat;忘れます|わすれます|Lupa;払います|はらいます|Membayar;返します|かえします|Mengembalikan;薬|くすり|Obat
+洗います|あらいます|Mencuci;弾きます|ひきます|Memainkan alat musik;集めます|あつめます|Mengumpulkan;捨てます|すてます|Membuang;趣味|しゅみ|Hobi
+登ります|のぼります|Mendaki;泊まります|とまります|Menginap;掃除します|そうじします|Membersihkan;洗濯します|せんたくします|Mencuci pakaian;眠い|ねむい|Mengantuk
+要ります|いります|Memerlukan;調べます|しらべます|Memeriksa;修理します|しゅうりします|Memperbaiki;僕|ぼく|Aku;言葉|ことば|Kata
+思います|おもいます|Berpikir;言います|いいます|Mengatakan;勝ちます|かちます|Menang;負けます|まけます|Kalah;意見|いけん|Pendapat
+着ます|きます|Memakai baju;履きます|はきます|Memakai sepatu;生まれます|うまれます|Lahir;帽子|ぼうし|Topi;家賃|やちん|Sewa rumah
+回します|まわします|Memutar;引きます|ひきます|Menarik;歩きます|あるきます|Berjalan;渡ります|わたります|Menyeberang;信号|しんごう|Lampu lalu lintas
+紹介します|しょうかいします|Memperkenalkan;案内します|あんないします|Memandu;説明します|せつめいします|Menjelaskan;準備|じゅんび|Persiapan;意味|いみ|Arti
+考えます|かんがえます|Memikirkan;着きます|つきます|Tiba;留学します|りゅうがくします|Belajar di luar negeri;田舎|いなか|Pedesaan;転勤|てんきん|Pindah kerja
+診ます|みます|Memeriksa pasien;探します|さがします|Mencari;遅れます|おくれます|Terlambat;参加します|さんかします|Berpartisipasi;都合|つごう|Keadaan
+飼います|かいます|Memelihara;建てます|たてます|Membangun;走ります|はしります|Berlari;見えます|みえます|Terlihat;景色|けしき|Pemandangan
+売れます|うれます|Terjual;踊ります|おどります|Menari;選びます|えらびます|Memilih;通います|かよいます|Pergi rutin;給料|きゅうりょう|Gaji
+開きます|あきます|Terbuka;閉まります|しまります|Tertutup;壊れます|こわれます|Rusak;割れます|われます|Pecah;故障|こしょう|Kerusakan
+貼ります|はります|Menempel;飾ります|かざります|Menghias;並べます|ならべます|Menata;植えます|うえます|Menanam;復習|ふくしゅう|Mengulang pelajaran
+始まります|はじまります|Dimulai;続けます|つづけます|Melanjutkan;見つけます|みつけます|Menemukan;卒業します|そつぎょうします|Lulus;予定|よてい|Rencana
+成功します|せいこうします|Berhasil;失敗します|しっぱいします|Gagal;合格します|ごうかくします|Lulus ujian;晴れます|はれます|Cerah;治ります|なおります|Sembuh
+逃げます|にげます|Melarikan diri;騒ぎます|さわぎます|Membuat keributan;投げます|なげます|Melempar;守ります|まもります|Menjaga;禁止|きんし|Larangan
+磨きます|みがきます|Menggosok;組み立てます|くみたてます|Merakit;折ります|おります|Melipat;質問します|しつもんします|Bertanya;材料|ざいりょう|Bahan
+咲きます|さきます|Mekar;変わります|かわります|Berubah;困ります|こまります|Kesulitan;拾います|ひろいます|Memungut;機会|きかい|Kesempatan
+届きます|とどきます|Sampai;打ちます|うちます|Mengetik;貯金します|ちょきんします|Menabung;太ります|ふとります|Menjadi gemuk;慣れます|なれます|Terbiasa
+褒めます|ほめます|Memuji;叱ります|しかります|Memarahi;誘います|さそいます|Mengajak;盗みます|ぬすみます|Mencuri;発明します|はつめいします|Menciptakan
+育てます|そだてます|Membesarkan;運びます|はこびます|Mengangkut;亡くなります|なくなります|Meninggal;入院します|にゅういんします|Masuk rumah sakit;双子|ふたご|Anak kembar
+答えます|こたえます|Menjawab;倒れます|たおれます|Roboh;焼けます|やけます|Terbakar;遅刻します|ちこくします|Terlambat;地震|じしん|Gempa
+数えます|かぞえます|Menghitung;測ります|はかります|Mengukur;確かめます|たしかめます|Memastikan;出発します|しゅっぱつします|Berangkat;到着します|とうちゃくします|Tiba
+頂きます|いただきます|Menerima dengan hormat;下さいます|くださいます|Memberi kepada saya;孫|まご|Cucu;上司|じょうし|Atasan;部下|ぶか|Bawahan
+包みます|つつみます|Membungkus;沸かします|わかします|Mendidihkan;混ぜます|まぜます|Mencampur;計算します|けいさんします|Menghitung;教育|きょういく|Pendidikan
+増えます|ふえます|Bertambah;減ります|へります|Berkurang;上がります|あがります|Naik;下がります|さがります|Turun;丈夫|じょうぶ|Awet
+泣きます|なきます|Menangis;笑います|わらいます|Tertawa;乾きます|かわきます|Mengering;濡れます|ぬれます|Basah;滑ります|すべります|Terpeleset
+信じます|しんじます|Memercayai;用意します|よういします|Menyiapkan;取り消します|とりけします|Membatalkan;間違えます|まちがえます|Salah;領収書|りょうしゅうしょ|Kuitansi
+焼きます|やきます|Memanggang;渡します|わたします|Menyerahkan;留守|るす|Tidak di rumah;原因|げんいん|Penyebab;注射|ちゅうしゃ|Suntikan
+集まります|あつまります|Berkumpul;別れます|わかれます|Berpisah;音|おと|Bunyi;声|こえ|Suara;味|あじ|Rasa
+降ろします|おろします|Menurunkan;届けます|とどけます|Mengantarkan;録音します|ろくおんします|Merekam;楽しみます|たのしみます|Menikmati;生徒|せいと|Murid
+利用します|りようします|Memanfaatkan;勤めます|つとめます|Bekerja di;過ごします|すごします|Menghabiskan waktu;召し上がります|めしあがります|Makan atau minum dengan hormat;旅館|りょかん|Penginapan Jepang
+参ります|まいります|Pergi atau datang dengan rendah hati;申します|もうします|Berkata dengan rendah hati;致します|いたします|Melakukan dengan rendah hati;伺います|うかがいます|Berkunjung atau bertanya;感謝します|かんしゃします|Berterima kasih
