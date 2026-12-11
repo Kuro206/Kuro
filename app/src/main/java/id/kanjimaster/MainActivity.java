@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     int normalB,normalI,normalWrong,normalScore;
     boolean normalLocked,normalDone,normalCorrect;
     String normalStatus,normalAnswer,normalInput;
-    int initialCount,attempted,firstTryScore;
+    int initialCount,attempted,firstTryScore,skipped;
     final HashSet<String> firstSeen=new HashSet<>();
     final HashMap<String,Integer> repeatCounts=new HashMap<>();
     ToneGenerator tones;
@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(12),dp(8),dp(12),dp(24));
         scroll.addView(root);
         TextView title=new TextView(this);
-        title.setText("Kuro study"); title.setTextSize(24); root.addView(title);
+        title.setText("Kuros Study"); title.setTextSize(24); root.addView(title);
         spinner=new Spinner(this);
         ArrayList<String> labels=new ArrayList<>();
         for(int j=0;j<chapters.size();j++) labels.add("Bab "+(j+1));
@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
         root.setGravity(Gravity.CENTER_HORIZONTAL);space(root,32);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_kuro);logo.setContentDescription("Logo Kuro");
         root.addView(logo,new LinearLayout.LayoutParams(dp(100),dp(100)));
-        TextView title=text(root,"Kuro study",32,true);title.setGravity(Gravity.CENTER);
+        TextView title=text(root,"Kuros Study",32,true);title.setGravity(Gravity.CENTER);
         TextView sub=text(root,"Pilih mode belajarmu",15,false);sub.setTextColor(0xffbdbdbd);sub.setGravity(Gravity.CENTER);
         space(root,36);
         modeCard(root,"Mode biasa","Belajar kanji dengan mengetik atau menjawab lewat suara.",()->openNormal());
@@ -194,7 +194,8 @@ public class MainActivity extends Activity {
     }
     private void buildVoiceSettings(ArrayList<String> labels){
         configPanel=new ScrollView(this);LinearLayout root=panelRoot(configPanel,20);
-        text(root,"Mode suara otomatis",25,true);text(root,"Pengaturan latihan",15,false);space(root,20);
+        text(root,"Mode suara otomatis",25,true);text(root,"Pengaturan latihan",15,false);
+        text(root,"Ucapkan \"skip\" untuk langsung ke soal berikutnya.",14,false);space(root,20);
         text(root,"Urutan soal",15,true);
         orderChoice=optionSpinner(root,Arrays.asList("Berurutan","Acak dalam satu bab","Acak antar bab","Fokus kanji yang sulit"));
         orderChoice.setSelection(2);
@@ -286,7 +287,7 @@ public class MainActivity extends Activity {
     }
     private void finishVoiceSession(){
         int points=initialCount==0?0:Math.round(firstTryScore*100f/initialCount);
-        String report="Soal awal: "+initialCount+"\nBenar tanpa kesalahan: "+firstTryScore+"\nTotal jawaban benar: "+score+"\nSoal dikerjakan (termasuk pengulangan): "+attempted+"\nNilai awal: "+points+"%";
+        String report="Soal awal: "+initialCount+"\nBenar tanpa kesalahan: "+firstTryScore+"\nTotal jawaban benar: "+score+"\nDilewati: "+skipped+"\nSoal dikerjakan (termasuk pengulangan): "+attempted+"\nNilai awal: "+points+"%";
         exitVoiceMode();
         new android.app.AlertDialog.Builder(this).setTitle("Latihan selesai").setMessage(report)
             .setPositiveButton("Latihan lagi",(d,w)->showPage(2)).setNegativeButton("Menu utama",(d,w)->showPage(0)).show();
@@ -346,10 +347,21 @@ public class MainActivity extends Activity {
         }
         return out.toString();
     }
+    boolean isSkipCommand(String value){
+        String command=norm(value).toLowerCase(Locale.ROOT);
+        return command.equals("skip")||command.equals("すきっぷ")||command.equals("すきぷ");
+    }
+    void skipVoiceQuestion(){
+        if(!voiceMode||!foreground||done||locked)return;
+        cancel();clearVoiceTask();releaseRecognizer();
+        skipped++;firstSeen.add(key(deck.get(i)));
+        advance();
+    }
     void judge(List<String> values,boolean voice){
         if(done||locked||values==null||values.isEmpty())return;
         boolean nonempty=false;for(String s:values)if(!norm(s).isEmpty())nonempty=true;if(!nonempty){if(voiceMode)scheduleListen(600);return;}
         String[] q=deck.get(i);
+        if(voiceMode&&voice&&isSkipCommand(values.get(0))){skipVoiceQuestion();return;}
         for(String v:values) {
             if(norm(v).equals(norm(q[1]))||(voice&&norm(v).equals(norm(q[0])))){
                 score++;lastCorrect=true;
@@ -363,6 +375,7 @@ public class MainActivity extends Activity {
                 later(()->advance(),voiceMode?1600:900);return;
             }
         }
+        if(voiceMode&&voice){for(String v:values)if(isSkipCommand(v)){skipVoiceQuestion();return;}}
         wrong++;lastCorrect=false;recordMistake(q);
         if(voiceMode)tone(false);
         if(wrong>=3){
@@ -423,7 +436,7 @@ public class MainActivity extends Activity {
         if(order==3)Collections.sort(pool,(a,z)->Integer.compare(prefs.getInt(key(z),0),prefs.getInt(key(a),0)));
         int count=selectedCount(pool.size());if(count==0)return;
         cancel();keepNormal();recognitionFailures=0;voiceMode=true;
-        deck=new ArrayList<>(pool.subList(0,count));initialCount=count;i=score=wrong=attempted=firstTryScore=0;
+        deck=new ArrayList<>(pool.subList(0,count));initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=0;
         locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();repeatCounts.clear();
         if(tts!=null)tts.stop();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
