@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(12),dp(8),dp(12),dp(24));
         scroll.addView(root);
         TextView title=new TextView(this);
-        title.setText("Kuros Study"); title.setTextSize(24); root.addView(title);
+        title.setText("Kuro study"); title.setTextSize(24); root.addView(title);
         spinner=new Spinner(this);
         ArrayList<String> labels=new ArrayList<>();
         for(int j=0;j<chapters.size();j++) labels.add("Bab "+(j+1));
@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
         root.setGravity(Gravity.CENTER_HORIZONTAL);space(root,32);
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_kuro);logo.setContentDescription("Logo Kuro");
         root.addView(logo,new LinearLayout.LayoutParams(dp(100),dp(100)));
-        TextView title=text(root,"Kuros Study",32,true);title.setGravity(Gravity.CENTER);
+        TextView title=text(root,"Kuro study",32,true);title.setGravity(Gravity.CENTER);
         TextView sub=text(root,"Pilih mode belajarmu",15,false);sub.setTextColor(0xffbdbdbd);sub.setGravity(Gravity.CENTER);
         space(root,36);
         modeCard(root,"Mode biasa","Belajar kanji dengan mengetik atau menjawab lewat suara.",()->openNormal());
