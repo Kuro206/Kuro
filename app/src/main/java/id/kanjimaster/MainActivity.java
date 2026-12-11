@@ -28,7 +28,9 @@ public class MainActivity extends Activity {
     boolean locked,done,ready,lastCorrect,voiceMode,foreground,waitingPermission;
     boolean listening, speaking;
     int recognitionFailures, speechToken;
-    TextView word,status,progress,answer,voiceWord;
+    TextView word,status,progress,answer,voiceWord,voiceCorrection;
+    private static final long CORRECTION_VISIBLE_MS=4500;
+    long correctionShownAt;
     EditText input;
     Button mic,check,next,audio;
     Spinner spinner;
@@ -118,7 +120,17 @@ public class MainActivity extends Activity {
         voiceWord.setTextColor(WHITE); voiceWord.setTextSize(76);
         voiceWord.setPadding(dp(12),dp(12),dp(12),dp(12)); voiceWord.setMaxLines(2);
         if(Build.VERSION.SDK_INT>=26) voiceWord.setAutoSizeTextTypeUniformWithConfiguration(28,76,2,TypedValue.COMPLEX_UNIT_SP);
-        voicePanel.addView(voiceWord,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout voiceContent=new LinearLayout(this);
+        voiceContent.setOrientation(LinearLayout.VERTICAL);
+        voiceContent.setGravity(Gravity.CENTER);
+        voicePanel.addView(voiceContent,new FrameLayout.LayoutParams(-1,-1));
+        voiceContent.addView(voiceWord,new LinearLayout.LayoutParams(-1,0,1));
+        voiceCorrection=new TextView(this);
+        voiceCorrection.setTextColor(WHITE);voiceCorrection.setTextSize(22);
+        voiceCorrection.setGravity(Gravity.CENTER);
+        voiceCorrection.setPadding(dp(18),dp(12),dp(18),dp(28));
+        voiceCorrection.setVisibility(View.GONE);
+        voiceContent.addView(voiceCorrection,new LinearLayout.LayoutParams(-1,-2));
         voicePanel.setVisibility(View.GONE);
         container.addView(voicePanel,new FrameLayout.LayoutParams(-1,-1));
         buildHome();
@@ -129,8 +141,8 @@ public class MainActivity extends Activity {
         tts=new TextToSpeech(this,s->{if(s==TextToSpeech.SUCCESS&&tts!=null) ready=tts.setLanguage(Locale.JAPAN)>=0;});
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
             @Override public void onStart(String id){}
-            @Override public void onDone(String id){h.post(()->finishCorrection(id));}
-            @Override public void onError(String id){h.post(()->finishCorrection(id));}
+            @Override public void onDone(String id){h.post(()->finishCorrection(id,false));}
+            @Override public void onError(String id){h.post(()->finishCorrection(id,true));}
         });
         b=Math.min(chapters.size()-1,Math.max(0,prefs.getInt("chapter",0)));
         spinner.setSelection(b);
@@ -305,6 +317,7 @@ public class MainActivity extends Activity {
         word.setText(text); voiceWord.setText(text); voiceWord.setTextColor(WHITE);
         status.setText(done?"Nilai: "+(100*score/deck.size())+"%":"Sisa kesempatan: "+(3-wrong));
         answer.setText("");input.setText("");
+        voiceCorrection.setText("");voiceCorrection.setVisibility(View.GONE);correctionShownAt=0;
         mic.setEnabled(!done);check.setEnabled(!done);audio.setEnabled(false);next.setText(done?"Bab berikutnya":"Lewati");
     }
     void advance(){
@@ -355,7 +368,7 @@ public class MainActivity extends Activity {
         if(wrong>=3){
             if(voiceMode){firstSeen.add(key(q));queueRepeat(q);}
             reveal("Kesempatan habis");
-            if(voiceMode){voiceWord.setTextColor(RED);later(()->speakCorrection(),350);}
+            if(voiceMode){showVoiceCorrection();later(()->speakCorrection(),350);}
         } else {
             status.setText("Terdeteksi: "+values.get(0)+" • Sisa kesempatan: "+(3-wrong));
             if(voiceMode){voiceWord.setTextColor(RED);scheduleListen(1400);}
@@ -424,7 +437,7 @@ public class MainActivity extends Activity {
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){voiceError("Izin mikrofon tidak tersedia.");return;}
         if(done){finishVoiceSession();}else if(locked){
             if(lastCorrect)later(()->advance(),500);
-            else speakCorrection();
+            else {showVoiceCorrection();speakCorrection();}
         }else scheduleListen(650);
     }
     void exitVoiceMode(){
@@ -495,26 +508,68 @@ public class MainActivity extends Activity {
         long delay=(error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT)?900:Math.min(8000,1500L*recognitionFailures);
         scheduleListen(delay);
     }
+    void showVoiceCorrection(){
+        String[] q=deck.get(i);
+        voiceWord.setTextColor(RED);
+        voiceCorrection.setText("Kesempatan habis. Jawaban yang benar:\n"+q[1]+"\n"+romaji(q[1])+"\n"+q[2]);
+        voiceCorrection.setVisibility(View.VISIBLE);
+        correctionShownAt=SystemClock.elapsedRealtime();
+    }
+    // Convert common kana spellings to readable Hepburn-style romaji.
+    String romaji(String reading){
+        String kana="あいうえおかきくけこがぎぐげござじずぜぞさしすせそたちつてとだぢづでどなにぬねのはひふへほばびぶべぼぱぴぷぺぽまみむめもやゆよらりるれろわをん";
+        String[] latin=("a i u e o ka ki ku ke ko ga gi gu ge go za ji zu ze zo sa shi su se so ta chi tsu te to da ji zu de do na ni nu ne no ha hi fu he ho ba bi bu be bo pa pi pu pe po ma mi mu me mo ya yu yo ra ri ru re ro wa o n").split(" ");
+        StringBuilder out=new StringBuilder();
+        boolean doubled=false;
+        String s=norm(reading);
+        for(int n=0;n<s.length();n++){
+            char c=s.charAt(n);
+            if(c=='っ'){doubled=true;continue;}
+            if(c=='ー'){
+                for(int k=out.length()-1;k>=0;k--){char v=out.charAt(k);if("aiueo".indexOf(v)>=0){out.append(v);break;}}
+                continue;
+            }
+            int index=kana.indexOf(c);
+            String syllable=index<0?String.valueOf(c):latin[index];
+            if(n+1<s.length()&&"ゃゅょ".indexOf(s.charAt(n+1))>=0&&syllable.endsWith("i")){
+                String y=s.charAt(n+1)=='ゃ'?"a":s.charAt(n+1)=='ゅ'?"u":"o";
+                if(syllable.equals("shi"))syllable="sh"+y;
+                else if(syllable.equals("chi"))syllable="ch"+y;
+                else if(syllable.equals("ji"))syllable="j"+y;
+                else syllable=syllable.substring(0,syllable.length()-1)+"y"+y;
+                n++;
+            }
+            if(doubled){out.append(syllable.startsWith("ch")?'t':syllable.charAt(0));doubled=false;}
+            out.append(syllable);
+            if(c=='ん'&&n+1<s.length()&&"あいうえおやゆよ".indexOf(s.charAt(n+1))>=0)out.append("'");
+        }
+        return out.toString();
+    }
+    void correctionComplete(boolean audioFailed){
+        if(audioFailed)voiceCorrection.append("\n(Suara Jepang tidak tersedia)");
+        long elapsed=SystemClock.elapsedRealtime()-correctionShownAt;
+        later(()->advance(),Math.max(audioFailed?1800:700,CORRECTION_VISIBLE_MS-elapsed));
+    }
     void speakCorrection(){
-        if(!voiceMode||!foreground||done||!locked)return;
-        clearVoiceTask();cancel();
-        if(speaking)return;
+        if(!voiceMode||!foreground||done||!locked||lastCorrect||speaking)return;
+        clearVoiceTask();cancel();releaseRecognizer();
+        if(voiceCorrection.getVisibility()!=View.VISIBLE)showVoiceCorrection();
         String reading=deck.get(i)[1];
-        if(!ready){toast("Jawaban: "+reading);later(()->advance(),2200);return;}
+        if(!ready||tts==null){correctionComplete(true);return;}
         speaking=true;
         String id="auto-"+(++speechToken);
         int result=tts.speak(reading,TextToSpeech.QUEUE_FLUSH,null,id);
         if(result==TextToSpeech.ERROR){
-            speaking=false;toast("Jawaban: "+reading);later(()->advance(),2200);return;
+            finishCorrection(id,true);return;
         }
-        speechTimeout=()->{speechTimeout=null;if(speaking){tts.stop();finishCorrection(id);}};
+        speechTimeout=()->{speechTimeout=null;if(speaking){tts.stop();finishCorrection(id,true);}};
         h.postDelayed(speechTimeout,12000);
     }
-    void finishCorrection(String id){
+    void finishCorrection(String id,boolean audioFailed){
         if(!voiceMode||!foreground||!speaking||!id.equals("auto-"+speechToken))return;
         speaking=false;
         if(speechTimeout!=null){h.removeCallbacks(speechTimeout);speechTimeout=null;}
-        later(()->advance(),700);
+        correctionComplete(audioFailed);
     }
     void stopCorrection(){
         speaking=false;speechToken++;
