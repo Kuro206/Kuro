@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' }
 android { namespace 'id.kanjimaster'; compileSdk 35
- defaultConfig { applicationId 'id.kanjimaster'; minSdk 23; targetSdk 35; versionCode 10; versionName '2.8' }
+ defaultConfig { applicationId 'id.kanjimaster'; minSdk 23; targetSdk 35; versionCode 11; versionName '2.9' }
 }
