@@ -54,6 +54,11 @@ public class MainActivity extends Activity {
     boolean normalLocked,normalDone,normalCorrect;
     String normalStatus,normalAnswer,normalInput;
     int initialCount,attempted,firstTryScore,skipped,revealed;
+    private static final int MAX_LIVES=3;
+    int lives=MAX_LIVES;
+    TextView voiceScore;
+    LinearLayout voiceHearts;
+    final TextView[] heartIcons=new TextView[MAX_LIVES];
     final HashSet<String> firstSeen=new HashSet<>();
     final HashSet<String> mastered=new HashSet<>();
     ToneGenerator tones;
@@ -130,6 +135,22 @@ public class MainActivity extends Activity {
         voiceContent.setOrientation(LinearLayout.VERTICAL);
         voiceContent.setGravity(Gravity.CENTER);
         voicePanel.addView(voiceContent,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout hud=new LinearLayout(this);
+        hud.setOrientation(LinearLayout.HORIZONTAL);hud.setGravity(Gravity.CENTER_VERTICAL);
+        hud.setPadding(dp(16),dp(10),dp(16),dp(8));
+        voiceContent.addView(hud,new LinearLayout.LayoutParams(-1,dp(56)));
+        voiceHearts=new LinearLayout(this);voiceHearts.setGravity(Gravity.CENTER_VERTICAL);
+        for(int n=0;n<MAX_LIVES;n++){
+            TextView heart=new TextView(this);heart.setGravity(Gravity.CENTER);heart.setTextSize(26);
+            heart.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            heartIcons[n]=heart;voiceHearts.addView(heart,new LinearLayout.LayoutParams(dp(30),-1));
+        }
+        hud.addView(voiceHearts,new LinearLayout.LayoutParams(-2,-1));
+        voiceScore=new TextView(this);voiceScore.setTextSize(22);
+        voiceScore.setTypeface(Typeface.DEFAULT,Typeface.BOLD);voiceScore.setTextColor(WHITE);
+        voiceScore.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        hud.addView(voiceScore,new LinearLayout.LayoutParams(0,-1,1));
+        updateVoiceHud();
         voiceContent.addView(voiceWord,new LinearLayout.LayoutParams(-1,0,1));
         voiceCorrection=new TextView(this);
         voiceCorrection.setTextColor(WHITE);voiceCorrection.setTextSize(22);
@@ -217,7 +238,7 @@ public class MainActivity extends Activity {
         text(root,"Target jawaban benar",15,true);countChoice=optionSpinner(root,Arrays.asList("10 soal","30 soal","50 soal","Semua soal"));countChoice.setSelection(1);
         availableLabel=text(root,"",13,false);availableLabel.setTextColor(0xffbdbdbd);
         repeatChoice=new CheckBox(this);repeatChoice.setText("Prioritaskan pengulangan kanji yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
-        text(root,"Kanji yang sudah benar tidak diulang dalam sesi ini. Soal yang salah atau dilewati tidak mengurangi target.",13,false);
+        text(root,"3 nyawa. Tiga kesalahan pada satu kanji mengurangi satu nyawa. Kanji yang benar tidak diulang.",13,false);
         space(root,20);Button go=button(root,"Mulai belajar",v->openVoiceGuide());
         go.setAllCaps(false);go.setTextSize(17);go.setTextColor(Color.BLACK);go.setBackground(bg(0xffeeeeee,9,0));go.setMinHeight(dp(52));
         space(root,8);button(root,"Kembali ke menu utama",v->showPage(0));
@@ -446,13 +467,31 @@ public class MainActivity extends Activity {
     private void tone(boolean good){
         if(tones!=null)try{tones.startTone(good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,good?120:160);}catch(RuntimeException ignored){}
     }
+    private void updateVoiceHud(){
+        if(voiceScore==null)return;
+        for(int n=0;n<MAX_LIVES;n++){
+            heartIcons[n].setText(n<lives?"\u2665":"\u2661");
+            heartIcons[n].setTextColor(n<lives?0xffff626d:0xff626262);
+        }
+        voiceHearts.setContentDescription("Nyawa "+lives+" dari "+MAX_LIVES);
+        voiceScore.setText(score+"/"+initialCount);
+        voiceScore.setContentDescription(score+" jawaban benar dari target "+initialCount);
+    }
     private void finishVoiceSession(){
-        int points=score==0?0:Math.round(firstTryScore*100f/score);
-        String report="Target: "+initialCount+" kanji\nKanji dijawab benar: "+score+" / "+initialCount+"\nBenar pada percobaan pertama: "+firstTryScore+"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed+"\nTotal soal ditampilkan: "+attempted+"\nAkurasi percobaan pertama: "+points+"%";
+        if(!voiceMode)return;
         boolean targetReached=score>=initialCount;
+        int points=initialCount==0?0:Math.round(100f*score/initialCount);
+        String report="Nilai akhir: "+points+" / 100\n\n"
+            +"Jawaban benar: "+score+"/"+initialCount
+            +"\nSisa nyawa: "+lives+"/"+MAX_LIVES
+            +"\nBenar pada percobaan pertama: "+firstTryScore
+            +"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed
+            +"\nTotal soal ditampilkan: "+attempted;
+        String heading=targetReached?"Target tercapai!":lives==0?"Nyawa habis!":"Latihan selesai";
         exitVoiceMode();
-        new android.app.AlertDialog.Builder(this).setTitle(targetReached?"Target tercapai!":"Latihan selesai").setMessage(report)
-            .setPositiveButton("Latihan lagi",(d,w)->showPage(2)).setNegativeButton("Menu utama",(d,w)->showPage(0)).show();
+        new android.app.AlertDialog.Builder(this).setTitle(heading).setMessage(report)
+            .setPositiveButton("Latihan lagi",(d,w)->showPage(2))
+            .setNegativeButton("Menu utama",(d,w)->showPage(0)).show();
     }
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
@@ -475,6 +514,7 @@ public class MainActivity extends Activity {
     }
     void render(){
         save();
+        if(voiceMode)updateVoiceHud();
         if(!voiceMode)progress.setText("Bab "+(b+1)+" • "+(done?"Selesai":(i+1)+" / "+deck.size())+" • Benar: "+score);
         String text=done?"終了":deck.get(i)[0];
         word.setText(text); voiceWord.setText(text); voiceWord.setTextColor(WHITE);
@@ -495,7 +535,7 @@ public class MainActivity extends Activity {
                 deck.add(position,current);
             }
             i=0;wrong=0;locked=lastCorrect=false;
-            done=score>=initialCount||deck.isEmpty();
+            done=score>=initialCount||lives<=0||deck.isEmpty();
             if(done){finishVoiceSession();return;}
             render();scheduleListen(500);return;
         }
@@ -586,7 +626,7 @@ public class MainActivity extends Activity {
                 if(wrong==0)recordSuccess(q);
                 if(voiceMode){
                     if(firstSeen.add(key(q))&&wrong==0)firstTryScore++;
-                    voiceWord.setTextColor(GREEN);tone(true);
+                    updateVoiceHud();voiceWord.setTextColor(GREEN);tone(true);
                 }
                 reveal("Benar!");
                 later(()->advance(),voiceMode?1600:900);return;
@@ -596,9 +636,20 @@ public class MainActivity extends Activity {
         wrong++;lastCorrect=false;recordMistake(q);
         if(voiceMode)tone(false);
         if(wrong>=3){
-            if(voiceMode){firstSeen.add(key(q));}
+            if(voiceMode){
+                firstSeen.add(key(q));
+                lives=Math.max(0,lives-1);
+                updateVoiceHud();
+            }
             reveal("Kesempatan habis");
-            if(voiceMode){showVoiceCorrection();later(()->speakCorrection(),350);}
+            if(voiceMode){
+                showVoiceCorrection();
+                if(lives==0){
+                    attempted++;done=true;
+                    clearVoiceTask();releaseRecognizer();
+                    later(()->finishVoiceSession(),1100);
+                }else later(()->speakCorrection(),350);
+            }
         } else {
             status.setText("Terdeteksi: "+values.get(0)+" • Sisa kesempatan: "+(3-wrong));
             if(voiceMode){voiceWord.setTextColor(RED);scheduleListen(1400);}
@@ -666,7 +717,7 @@ public class MainActivity extends Activity {
         int count=selectedCount(pool.size());if(count==0)return;
         cancel();keepNormal();recognitionFailures=0;voiceMode=true;
         autoLanguageSwitch=Build.VERSION.SDK_INT>=34;
-        deck=new ArrayList<>(pool);initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;
+        deck=new ArrayList<>(pool);initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;lives=MAX_LIVES;
         locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();mastered.clear();
         if(tts!=null)tts.stop();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
