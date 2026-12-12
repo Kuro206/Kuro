@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     String normalStatus,normalAnswer,normalInput;
     int initialCount,attempted,firstTryScore,skipped,revealed;
     final HashSet<String> firstSeen=new HashSet<>();
-    final HashMap<String,Integer> repeatCounts=new HashMap<>();
+    final HashSet<String> mastered=new HashSet<>();
     ToneGenerator tones;
     ScrollView scroll;
     TextToSpeech tts;
@@ -214,9 +214,10 @@ public class MainActivity extends Activity {
         fromLabel=text(left,"Dari bab",14,true);fromChoice=optionSpinner(left,labels);
         toLabel=text(right,"Sampai bab",14,true);toChoice=optionSpinner(right,labels);
         toChoice.setSelection(Math.min(9,chapters.size()-1));space(root,12);
-        text(root,"Jumlah soal",15,true);countChoice=optionSpinner(root,Arrays.asList("10 soal","30 soal","50 soal","Semua soal"));countChoice.setSelection(1);
+        text(root,"Target jawaban benar",15,true);countChoice=optionSpinner(root,Arrays.asList("10 soal","30 soal","50 soal","Semua soal"));countChoice.setSelection(1);
         availableLabel=text(root,"",13,false);availableLabel.setTextColor(0xffbdbdbd);
-        repeatChoice=new CheckBox(this);repeatChoice.setText("Ulangi kanji yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
+        repeatChoice=new CheckBox(this);repeatChoice.setText("Prioritaskan pengulangan kanji yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
+        text(root,"Kanji yang sudah benar tidak diulang dalam sesi ini. Soal yang salah atau dilewati tidak mengurangi target.",13,false);
         space(root,20);Button go=button(root,"Mulai belajar",v->openVoiceGuide());
         go.setAllCaps(false);go.setTextSize(17);go.setTextColor(Color.BLACK);go.setBackground(bg(0xffeeeeee,9,0));go.setMinHeight(dp(52));
         space(root,8);button(root,"Kembali ke menu utama",v->showPage(0));
@@ -387,7 +388,7 @@ public class MainActivity extends Activity {
         View right=(View)toChoice.getParent();right.setVisibility(order==2?View.VISIBLE:View.GONE);
         if(toChoice.getSelectedItemPosition()<from)toChoice.setSelection(from);
         int total=candidates().size();int count=selectedCount(total);
-        availableLabel.setText(total+" kosakata tersedia · "+count+" soal awal"+(order==3?" (prioritas riwayat kesalahan)":""));
+        availableLabel.setText(total+" kanji tersedia · target "+count+" benar"+(order==3?" (prioritas riwayat kesalahan)":""));
     }
     private int selectedCount(int total){int c=countChoice.getSelectedItemPosition();return c==3?total:Math.min(total,c==0?10:c==1?30:50);}
     private String key(String[] q){return "weak:"+q[0]+"|"+q[1];}
@@ -396,7 +397,7 @@ public class MainActivity extends Activity {
         int from=order==3?0:Math.max(0,fromChoice.getSelectedItemPosition());
         int to=order==3?chapters.size()-1:order==2?Math.max(from,toChoice.getSelectedItemPosition()):from;
         LinkedHashMap<String,String[]> unique=new LinkedHashMap<>();
-        for(int n=from;n<=to&&n<chapters.size();n++)for(String[] q:chapters.get(n))unique.putIfAbsent(key(q),q);
+        for(int n=from;n<=to&&n<chapters.size();n++)for(String[] q:chapters.get(n))unique.putIfAbsent(norm(q[0]),q);
         return new ArrayList<>(unique.values());
     }
     private void showPage(int p){
@@ -445,17 +446,12 @@ public class MainActivity extends Activity {
     private void tone(boolean good){
         if(tones!=null)try{tones.startTone(good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,good?120:160);}catch(RuntimeException ignored){}
     }
-    private void queueRepeat(String[] q){
-        if(!repeatWrong)return;
-        String k=key(q);int n=repeatCounts.getOrDefault(k,0);
-        if(n>=2)return;
-        repeatCounts.put(k,n+1);deck.add(Math.min(deck.size(),i+4),q);
-    }
     private void finishVoiceSession(){
-        int points=initialCount==0?0:Math.round(firstTryScore*100f/initialCount);
-        String report="Soal awal: "+initialCount+"\nBenar tanpa kesalahan: "+firstTryScore+"\nTotal jawaban benar: "+score+"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed+"\nSoal dikerjakan (termasuk pengulangan): "+attempted+"\nNilai awal: "+points+"%";
+        int points=score==0?0:Math.round(firstTryScore*100f/score);
+        String report="Target: "+initialCount+" kanji\nKanji dijawab benar: "+score+" / "+initialCount+"\nBenar pada percobaan pertama: "+firstTryScore+"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed+"\nTotal soal ditampilkan: "+attempted+"\nAkurasi percobaan pertama: "+points+"%";
+        boolean targetReached=score>=initialCount;
         exitVoiceMode();
-        new android.app.AlertDialog.Builder(this).setTitle("Latihan selesai").setMessage(report)
+        new android.app.AlertDialog.Builder(this).setTitle(targetReached?"Target tercapai!":"Latihan selesai").setMessage(report)
             .setPositiveButton("Latihan lagi",(d,w)->showPage(2)).setNegativeButton("Menu utama",(d,w)->showPage(0)).show();
     }
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -491,7 +487,15 @@ public class MainActivity extends Activity {
         cancel();clearVoiceTask();
         if(voiceMode){
             if(done){finishVoiceSession();return;}
-            attempted++;i++;wrong=0;locked=lastCorrect=false;done=i>=deck.size();
+            attempted++;
+            String[] current=deck.remove(i);
+            if(!lastCorrect&&!mastered.contains(norm(current[0]))){
+                // Wrong items return after other questions; skipped/revealed items go to the end.
+                int position=repeatWrong&&wrong>=3&&!voiceRevealRequested?Math.min(3,deck.size()):deck.size();
+                deck.add(position,current);
+            }
+            i=0;wrong=0;locked=lastCorrect=false;
+            done=score>=initialCount||deck.isEmpty();
             if(done){finishVoiceSession();return;}
             render();scheduleListen(500);return;
         }
@@ -567,19 +571,6 @@ public class MainActivity extends Activity {
         cancel();clearVoiceTask();releaseRecognizer();
         recognitionFailures=0;
         skipped++;firstSeen.add(key(deck.get(i)));
-        // If the next item is a repeat of this exact question, postpone it
-        // behind a different question. If nothing different remains, finish.
-        String current=key(deck.get(i));
-        int nextDifferent=i+1;
-        while(nextDifferent<deck.size()&&current.equals(key(deck.get(nextDifferent))))nextDifferent++;
-        if(nextDifferent>i+1){
-            if(nextDifferent<deck.size()){
-                String[] different=deck.remove(nextDifferent);
-                deck.add(i+1,different);
-            }else{
-                deck.subList(i+1,deck.size()).clear();
-            }
-        }
         toast("Dilewati");
         advance();
     }
@@ -590,11 +581,11 @@ public class MainActivity extends Activity {
         if(voiceMode&&voice&&handleVoiceCommand(values.get(0)))return;
         for(String v:values) {
             if(norm(v).equals(norm(q[1]))||(voice&&norm(v).equals(norm(q[0])))){
-                score++;lastCorrect=true;
+                if(voiceMode){if(mastered.add(norm(q[0])))score++;}else score++;
+                lastCorrect=true;
                 if(wrong==0)recordSuccess(q);
                 if(voiceMode){
                     if(firstSeen.add(key(q))&&wrong==0)firstTryScore++;
-                    if(wrong>0)queueRepeat(q);
                     voiceWord.setTextColor(GREEN);tone(true);
                 }
                 reveal("Benar!");
@@ -605,7 +596,7 @@ public class MainActivity extends Activity {
         wrong++;lastCorrect=false;recordMistake(q);
         if(voiceMode)tone(false);
         if(wrong>=3){
-            if(voiceMode){firstSeen.add(key(q));queueRepeat(q);}
+            if(voiceMode){firstSeen.add(key(q));}
             reveal("Kesempatan habis");
             if(voiceMode){showVoiceCorrection();later(()->speakCorrection(),350);}
         } else {
@@ -675,8 +666,8 @@ public class MainActivity extends Activity {
         int count=selectedCount(pool.size());if(count==0)return;
         cancel();keepNormal();recognitionFailures=0;voiceMode=true;
         autoLanguageSwitch=Build.VERSION.SDK_INT>=34;
-        deck=new ArrayList<>(pool.subList(0,count));initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;
-        locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();repeatCounts.clear();
+        deck=new ArrayList<>(pool);initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;
+        locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();mastered.clear();
         if(tts!=null)tts.stop();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
         input.clearFocus();
