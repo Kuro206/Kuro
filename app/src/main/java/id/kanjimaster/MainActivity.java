@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     int b,i,wrong,score;
     boolean locked,done,ready,lastCorrect,voiceMode,foreground,waitingPermission;
     boolean listening, speaking;
+    boolean autoLanguageSwitch;
     int recognitionFailures, speechToken;
     TextView word,status,progress,answer,voiceWord,voiceCorrection;
     private static final long CORRECTION_VISIBLE_MS=4500;
@@ -195,7 +196,7 @@ public class MainActivity extends Activity {
     private void buildVoiceSettings(ArrayList<String> labels){
         configPanel=new ScrollView(this);LinearLayout root=panelRoot(configPanel,20);
         text(root,"Mode suara otomatis",25,true);text(root,"Pengaturan latihan",15,false);
-        text(root,"Ucapkan \"skip\" untuk langsung ke soal berikutnya.",14,false);space(root,20);
+        text(root,"Ucapkan \"skip\" atau \"tsugi e\" untuk langsung ke soal berikutnya.",14,false);space(root,20);
         text(root,"Urutan soal",15,true);
         orderChoice=optionSpinner(root,Arrays.asList("Berurutan","Acak dalam satu bab","Acak antar bab","Fokus kanji yang sulit"));
         orderChoice.setSelection(2);
@@ -347,14 +348,40 @@ public class MainActivity extends Activity {
         }
         return out.toString();
     }
+    // Match complete commands, not arbitrary substrings of Japanese answers.
     boolean isSkipCommand(String value){
-        String command=norm(value).toLowerCase(Locale.ROOT);
-        return command.equals("skip")||command.equals("すきっぷ")||command.equals("すきぷ");
+        String command=norm(value).toLowerCase(Locale.ROOT)
+            .replaceAll("[\\p{P}\\p{Z}\\s]","");
+        switch(command){
+            case "skip": case "skipp": case "skipu": case "sukippu": case "sukipu":
+            case "skipplease": case "skipit":
+            case "すきっぷ": case "すきぷ": case "すきーぷ": case "すきっぷー":
+            case "すきっぷして": case "すきっぷする": case "すきっぷおねがい":
+            case "次へ": case "つぎへ": case "次の問題": case "つぎのもんだい":
+            case "tsugie": case "tsugihe":
+                return true;
+            default: return false;
+        }
     }
     void skipVoiceQuestion(){
         if(!voiceMode||!foreground||done||locked)return;
         cancel();clearVoiceTask();releaseRecognizer();
+        recognitionFailures=0;
         skipped++;firstSeen.add(key(deck.get(i)));
+        // If the next item is a repeat of this exact question, postpone it
+        // behind a different question. If nothing different remains, finish.
+        String current=key(deck.get(i));
+        int nextDifferent=i+1;
+        while(nextDifferent<deck.size()&&current.equals(key(deck.get(nextDifferent))))nextDifferent++;
+        if(nextDifferent>i+1){
+            if(nextDifferent<deck.size()){
+                String[] different=deck.remove(nextDifferent);
+                deck.add(i+1,different);
+            }else{
+                deck.subList(i+1,deck.size()).clear();
+            }
+        }
+        toast("Dilewati");
         advance();
     }
     void judge(List<String> values,boolean voice){
@@ -398,8 +425,20 @@ public class MainActivity extends Activity {
         Intent x=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         x.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         x.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ja-JP");
-        x.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);
-        x.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
+        x.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,voiceMode?10:5);
+        x.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,voiceMode);
+        if(voiceMode){
+            if(Build.VERSION.SDK_INT>=33){
+                x.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
+                    new ArrayList<>(Arrays.asList("skip","スキップ","次へ","次の問題")));
+            }
+            if(Build.VERSION.SDK_INT>=34&&autoLanguageSwitch){
+                ArrayList<String> languages=new ArrayList<>(Arrays.asList("ja-JP","en-US"));
+                x.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH,RecognizerIntent.LANGUAGE_SWITCH_QUICK_RESPONSE);
+                x.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES,languages);
+                x.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES,languages);
+            }
+        }
         return x;
     }
     void listen(){
@@ -436,6 +475,7 @@ public class MainActivity extends Activity {
         if(order==3)Collections.sort(pool,(a,z)->Integer.compare(prefs.getInt(key(z),0),prefs.getInt(key(a),0)));
         int count=selectedCount(pool.size());if(count==0)return;
         cancel();keepNormal();recognitionFailures=0;voiceMode=true;
+        autoLanguageSwitch=Build.VERSION.SDK_INT>=34;
         deck=new ArrayList<>(pool.subList(0,count));initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=0;
         locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();repeatCounts.clear();
         if(tts!=null)tts.stop();
@@ -486,7 +526,11 @@ public class MainActivity extends Activity {
                     public void onRmsChanged(float rmsdB){}
                     public void onBufferReceived(byte[] buffer){}
                     public void onEndOfSpeech(){}
-                    public void onPartialResults(Bundle results){}
+                    public void onPartialResults(Bundle results){
+                        if(!isCurrent(session)||results==null)return;
+                        ArrayList<String> partial=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if(partial!=null&&!partial.isEmpty()&&isSkipCommand(partial.get(0)))skipVoiceQuestion();
+                    }
                     public void onEvent(int eventType,Bundle params){}
                     public void onResults(Bundle results){
                         if(!isCurrent(session))return;
@@ -509,6 +553,12 @@ public class MainActivity extends Activity {
     }
     void retryRecognition(int error){
         if(!voiceMode||!foreground)return;
+        if(autoLanguageSwitch&&(error==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                ||error==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE||error==SpeechRecognizer.ERROR_CLIENT)){
+            // Preserve ordinary Japanese recognition if the speech provider
+            // does not support switching or lacks an English model.
+            autoLanguageSwitch=false;recognitionFailures=0;scheduleListen(500);return;
+        }
         if(error==SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS||error==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||error==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE){
             voiceError("Periksa izin mikrofon dan bahasa Jepang pada layanan suara Android.");return;
         }
