@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     int b,i,wrong,score;
     boolean locked,done,ready,lastCorrect,voiceMode,foreground,waitingPermission;
     boolean listening, speaking;
-    boolean autoLanguageSwitch;
+    boolean autoLanguageSwitch,voiceRevealRequested;
     int recognitionFailures, speechToken;
     TextView word,status,progress,answer,voiceWord,voiceCorrection;
     private static final long CORRECTION_VISIBLE_MS=4500;
@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     int normalB,normalI,normalWrong,normalScore;
     boolean normalLocked,normalDone,normalCorrect;
     String normalStatus,normalAnswer,normalInput;
-    int initialCount,attempted,firstTryScore,skipped;
+    int initialCount,attempted,firstTryScore,skipped,revealed;
     final HashSet<String> firstSeen=new HashSet<>();
     final HashMap<String,Integer> repeatCounts=new HashMap<>();
     ToneGenerator tones;
@@ -196,7 +196,8 @@ public class MainActivity extends Activity {
     private void buildVoiceSettings(ArrayList<String> labels){
         configPanel=new ScrollView(this);LinearLayout root=panelRoot(configPanel,20);
         text(root,"Mode suara otomatis",25,true);text(root,"Pengaturan latihan",15,false);
-        text(root,"Ucapkan \"skip\" atau \"tsugi e\" untuk langsung ke soal berikutnya.",14,false);space(root,20);
+        text(root,"Ucapkan \"skip\" atau \"tsugi e\" untuk melewati soal.",14,false);
+        text(root,"Ucapkan \"reveal\" atau \"kotae misete\" untuk melihat jawaban dan lanjut otomatis.",14,false);space(root,20);
         text(root,"Urutan soal",15,true);
         orderChoice=optionSpinner(root,Arrays.asList("Berurutan","Acak dalam satu bab","Acak antar bab","Fokus kanji yang sulit"));
         orderChoice.setSelection(2);
@@ -288,7 +289,7 @@ public class MainActivity extends Activity {
     }
     private void finishVoiceSession(){
         int points=initialCount==0?0:Math.round(firstTryScore*100f/initialCount);
-        String report="Soal awal: "+initialCount+"\nBenar tanpa kesalahan: "+firstTryScore+"\nTotal jawaban benar: "+score+"\nDilewati: "+skipped+"\nSoal dikerjakan (termasuk pengulangan): "+attempted+"\nNilai awal: "+points+"%";
+        String report="Soal awal: "+initialCount+"\nBenar tanpa kesalahan: "+firstTryScore+"\nTotal jawaban benar: "+score+"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed+"\nSoal dikerjakan (termasuk pengulangan): "+attempted+"\nNilai awal: "+points+"%";
         exitVoiceMode();
         new android.app.AlertDialog.Builder(this).setTitle("Latihan selesai").setMessage(report)
             .setPositiveButton("Latihan lagi",(d,w)->showPage(2)).setNegativeButton("Menu utama",(d,w)->showPage(0)).show();
@@ -319,7 +320,7 @@ public class MainActivity extends Activity {
         word.setText(text); voiceWord.setText(text); voiceWord.setTextColor(WHITE);
         status.setText(done?"Nilai: "+(100*score/deck.size())+"%":"Sisa kesempatan: "+(3-wrong));
         answer.setText("");input.setText("");
-        voiceCorrection.setText("");voiceCorrection.setVisibility(View.GONE);correctionShownAt=0;
+        voiceCorrection.setText("");voiceCorrection.setVisibility(View.GONE);correctionShownAt=0;voiceRevealRequested=false;
         mic.setEnabled(!done);check.setEnabled(!done);audio.setEnabled(false);next.setText(done?"Bab berikutnya":"Lewati");
     }
     void advance(){
@@ -363,6 +364,40 @@ public class MainActivity extends Activity {
             default: return false;
         }
     }
+    boolean isRevealCommand(String value){
+        String command=norm(value).toLowerCase(Locale.ROOT)
+            .replaceAll("[\\p{P}\\p{Z}\\s]","");
+        switch(command){
+            case "reveal": case "revealplease": case "revealtheanswer":
+            case "showanswer": case "showtheanswer":
+            case "りびーる": case "りびる": case "りゔぃーる": case "りゔぃる":
+            case "りべーる": case "りべる": case "れびーる": case "れびる":
+            case "りびーるして": case "りゔぃーるして":
+            case "答え見せて": case "答えを見せて": case "答を見せて": case "答見せて":
+            case "こたえみせて": case "こたえをみせて": case "答えみせて": case "答えをみせて":
+            case "こたえ見せて": case "こたえを見せて":
+            case "答え教えて": case "答えを教えて": case "こたえおしえて": case "こたえをおしえて":
+            case "kotaemisete": case "kotaewomisete": case "kotaeoshiete": case "kotaewooshiete":
+                return true;
+            default: return false;
+        }
+    }
+    boolean handleVoiceCommand(String value){
+        if(!voiceMode||!foreground||done||locked)return false;
+        if(isSkipCommand(value)){skipVoiceQuestion();return true;}
+        if(isRevealCommand(value)){revealVoiceQuestion();return true;}
+        return false;
+    }
+    void revealVoiceQuestion(){
+        if(!voiceMode||!foreground||done||locked)return;
+        cancel();clearVoiceTask();releaseRecognizer();
+        recognitionFailures=0;
+        revealed++;firstSeen.add(key(deck.get(i)));
+        lastCorrect=false;voiceRevealRequested=true;
+        reveal("Jawaban dibuka");
+        showVoiceCorrection();
+        later(()->speakCorrection(),150);
+    }
     void skipVoiceQuestion(){
         if(!voiceMode||!foreground||done||locked)return;
         cancel();clearVoiceTask();releaseRecognizer();
@@ -388,7 +423,7 @@ public class MainActivity extends Activity {
         if(done||locked||values==null||values.isEmpty())return;
         boolean nonempty=false;for(String s:values)if(!norm(s).isEmpty())nonempty=true;if(!nonempty){if(voiceMode)scheduleListen(600);return;}
         String[] q=deck.get(i);
-        if(voiceMode&&voice&&isSkipCommand(values.get(0))){skipVoiceQuestion();return;}
+        if(voiceMode&&voice&&handleVoiceCommand(values.get(0)))return;
         for(String v:values) {
             if(norm(v).equals(norm(q[1]))||(voice&&norm(v).equals(norm(q[0])))){
                 score++;lastCorrect=true;
@@ -402,7 +437,7 @@ public class MainActivity extends Activity {
                 later(()->advance(),voiceMode?1600:900);return;
             }
         }
-        if(voiceMode&&voice){for(String v:values)if(isSkipCommand(v)){skipVoiceQuestion();return;}}
+        if(voiceMode&&voice){for(String v:values)if(handleVoiceCommand(v))return;}
         wrong++;lastCorrect=false;recordMistake(q);
         if(voiceMode)tone(false);
         if(wrong>=3){
@@ -430,7 +465,7 @@ public class MainActivity extends Activity {
         if(voiceMode){
             if(Build.VERSION.SDK_INT>=33){
                 x.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
-                    new ArrayList<>(Arrays.asList("skip","スキップ","次へ","次の問題")));
+                    new ArrayList<>(Arrays.asList("skip","スキップ","次へ","次の問題","reveal","リビール","リヴィール","答え見せて","答えを見せて","答えを教えて")));
             }
             if(Build.VERSION.SDK_INT>=34&&autoLanguageSwitch){
                 ArrayList<String> languages=new ArrayList<>(Arrays.asList("ja-JP","en-US"));
@@ -476,7 +511,7 @@ public class MainActivity extends Activity {
         int count=selectedCount(pool.size());if(count==0)return;
         cancel();keepNormal();recognitionFailures=0;voiceMode=true;
         autoLanguageSwitch=Build.VERSION.SDK_INT>=34;
-        deck=new ArrayList<>(pool.subList(0,count));initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=0;
+        deck=new ArrayList<>(pool.subList(0,count));initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;
         locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();repeatCounts.clear();
         if(tts!=null)tts.stop();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
@@ -529,7 +564,7 @@ public class MainActivity extends Activity {
                     public void onPartialResults(Bundle results){
                         if(!isCurrent(session)||results==null)return;
                         ArrayList<String> partial=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                        if(partial!=null&&!partial.isEmpty()&&isSkipCommand(partial.get(0)))skipVoiceQuestion();
+                        if(partial!=null&&!partial.isEmpty())handleVoiceCommand(partial.get(0));
                     }
                     public void onEvent(int eventType,Bundle params){}
                     public void onResults(Bundle results){
@@ -573,8 +608,8 @@ public class MainActivity extends Activity {
     }
     void showVoiceCorrection(){
         String[] q=deck.get(i);
-        voiceWord.setTextColor(RED);
-        voiceCorrection.setText("Kesempatan habis. Jawaban yang benar:\n"+q[1]+"\n"+romaji(q[1])+"\n"+q[2]);
+        voiceWord.setTextColor(voiceRevealRequested?0xff8dc7ff:RED);
+        voiceCorrection.setText((voiceRevealRequested?"Jawaban yang benar:":"Kesempatan habis. Jawaban yang benar:")+"\n"+q[1]+"\n"+romaji(q[1])+"\n"+q[2]);
         voiceCorrection.setVisibility(View.VISIBLE);
         correctionShownAt=SystemClock.elapsedRealtime();
     }
