@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         setContentView(container);
         container.requestApplyInsets();
 
-        tts=new TextToSpeech(this,s->h.post(()->{if(s==TextToSpeech.SUCCESS&&tts!=null){ready=tts.setLanguage(Locale.JAPAN)>=0;if(ready&&page==4&&foreground&&guideStep>=0)sayHimeReaction(guideStep);}}));
+        tts=new TextToSpeech(this,s->h.post(()->{if(s==TextToSpeech.SUCCESS&&tts!=null){ready=tts.setLanguage(Locale.JAPAN)>=0;if(ready&&page==4&&foreground&&guideStep>=0&&!voice().ready())sayHimeReaction(guideStep);}}));
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
             @Override public void onStart(String id){}
             @Override public void onDone(String id){h.post(()->finishCorrection(id,false));}
@@ -217,6 +217,9 @@ public class MainActivity extends Activity {
         text(root,"Jumlah soal",15,true);countChoice=optionSpinner(root,Arrays.asList("10 soal","30 soal","50 soal","Semua soal"));countChoice.setSelection(1);
         availableLabel=text(root,"",13,false);availableLabel.setTextColor(0xffbdbdbd);
         repeatChoice=new CheckBox(this);repeatChoice.setText("Ulangi kanji yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
+        space(root,12);text(root,"Suara Kuro Hime",15,true);
+        voicePackStatus=text(root,"",13,false);refreshVoiceStatus();
+        button(root,"Pasang rekaman Kuro Hime",v->{try{voice().pick();}catch(Exception e){toast("Pemilih file tidak tersedia");}}).setAllCaps(false);
         space(root,20);Button go=button(root,"Mulai belajar",v->openVoiceGuide());
         go.setAllCaps(false);go.setTextSize(17);go.setTextColor(Color.BLACK);go.setBackground(bg(0xffeeeeee,9,0));go.setMinHeight(dp(52));
         space(root,8);button(root,"Kembali ke menu utama",v->showPage(0));
@@ -246,7 +249,10 @@ public class MainActivity extends Activity {
         text(detail,japanese,15,false);
         TextView desc=text(detail,description,13,false);desc.setTextColor(0xffbbbbbb);
     }
-    private TextView himeBubble,himeName;
+    private TextView himeBubble,himeName,voicePackStatus;
+    private HimeVoice himeVoice;
+    private HimeVoice voice(){if(himeVoice==null)himeVoice=new HimeVoice(this);return himeVoice;}
+    private void refreshVoiceStatus(){if(voicePackStatus!=null)voicePackStatus.setText(voice().ready()?"Rekaman aktif: Gaes, Ahh, Uhh, Miaw":"Pilih paket Kuro_Hime_voice_v27.zip");}
     private int guideStep=-1;
     private boolean guideSoundWarned;
     private static final long DIALOG_MS=3500;
@@ -322,9 +328,11 @@ public class MainActivity extends Activity {
         guideTick=null;
     }
     private void stopHimeVoice(){
+        if(himeVoice!=null)himeVoice.stop();
         if(tts!=null){tts.stop();tts.setPitch(1.0f);tts.setSpeechRate(1.0f);}
     }
     private void sayHimeReaction(int step){
+        if(voice().ready()){if(tts!=null)tts.stop();voice().play(step);return;}
         String reaction=himeReactions[step];
         if(reaction.isEmpty()){if(tts!=null)tts.stop();return;}
         if(!ready||tts==null){
@@ -650,6 +658,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int req,int result,Intent data){
         super.onActivityResult(req,result,data);
+        if(req==HimeVoice.REQUEST){if(result==RESULT_OK&&data!=null&&data.getData()!=null){boolean ok=voice().install(data.getData());refreshVoiceStatus();toast(ok?"Empat rekaman berhasil dipasang":"Paket suara tidak valid");}return;}
         if(req==MANUAL_SPEECH&&result==RESULT_OK&&data!=null&&!voiceMode&&page==1)judge(data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS),true);
     }
 
@@ -864,7 +873,7 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
     @Override protected void onDestroy(){
-        foreground=false;clearGuideTimer();cancel();clearVoiceTask();releaseRecognizer();stopCorrection();
+        foreground=false;clearGuideTimer();cancel();clearVoiceTask();releaseRecognizer();stopCorrection();stopHimeVoice();
         if(tts!=null)tts.shutdown();
         if(tones!=null)tones.release();
         super.onDestroy();
