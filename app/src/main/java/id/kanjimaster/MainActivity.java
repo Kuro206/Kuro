@@ -55,7 +55,8 @@ public class MainActivity extends Activity {
     String normalStatus,normalAnswer,normalInput;
     int initialCount,attempted,firstTryScore,skipped,revealed;
     private static final int MAX_LIVES=3;
-    int lives=MAX_LIVES;
+    // Lives are stored as half-heart units (6 = 3 full hearts).
+    int lives=MAX_LIVES*2;
     TextView voiceScore;
     LinearLayout voiceHearts;
     final TextView[] heartIcons=new TextView[MAX_LIVES];
@@ -238,7 +239,7 @@ public class MainActivity extends Activity {
         text(root,"Target jawaban benar",15,true);countChoice=optionSpinner(root,Arrays.asList("10 soal","30 soal","50 soal","Semua soal"));countChoice.setSelection(1);
         availableLabel=text(root,"",13,false);availableLabel.setTextColor(0xffbdbdbd);
         repeatChoice=new CheckBox(this);repeatChoice.setText("Prioritaskan pengulangan kanji yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
-        text(root,"3 nyawa. Tiga kesalahan pada satu kanji mengurangi satu nyawa. Kanji yang benar tidak diulang.",13,false);
+        text(root,"3 nyawa. Tiga kesalahan pada satu kanji mengurangi satu nyawa. Reveal mengurangi setengah nyawa. Kanji yang benar tidak diulang.",13,false);
         space(root,20);Button go=button(root,"Mulai belajar",v->openVoiceGuide());
         go.setAllCaps(false);go.setTextSize(17);go.setTextColor(Color.BLACK);go.setBackground(bg(0xffeeeeee,9,0));go.setMinHeight(dp(52));
         space(root,8);button(root,"Kembali ke menu utama",v->showPage(0));
@@ -467,13 +468,39 @@ public class MainActivity extends Activity {
     private void tone(boolean good){
         if(tones!=null)try{tones.startTone(good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,good?120:160);}catch(RuntimeException ignored){}
     }
+    private String lifeLabel(){return (lives/2)+(lives%2==0?"":",5");}
+    private static final class HalfHeartSpan extends android.text.style.ReplacementSpan {
+        @Override public int getSize(android.graphics.Paint p,CharSequence text,int start,int end,android.graphics.Paint.FontMetricsInt fm){
+            if(fm!=null)p.getFontMetricsInt(fm);
+            return (int)Math.ceil(p.measureText("\u2665"));
+        }
+        @Override public void draw(android.graphics.Canvas c,CharSequence text,int start,int end,float x,int top,int y,int bottom,android.graphics.Paint p){
+            android.graphics.Paint paint=new android.graphics.Paint(p);
+            float width=paint.measureText("\u2665");
+            paint.setColor(0xff626262);
+            c.drawText("\u2665",x,y,paint);
+            int save=c.save();
+            c.clipRect(x,top,x+width/2f,bottom);
+            paint.setColor(0xffff626d);
+            c.drawText("\u2665",x,y,paint);
+            c.restoreToCount(save);
+        }
+    }
     private void updateVoiceHud(){
         if(voiceScore==null)return;
         for(int n=0;n<MAX_LIVES;n++){
-            heartIcons[n].setText(n<lives?"\u2665":"\u2661");
-            heartIcons[n].setTextColor(n<lives?0xffff626d:0xff626262);
+            int units=lives-n*2;
+            if(units==1){
+                android.text.SpannableString half=new android.text.SpannableString("\u2665");
+                half.setSpan(new HalfHeartSpan(),0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                heartIcons[n].setText(half);
+                heartIcons[n].setTextColor(0xffff626d);
+            }else{
+                heartIcons[n].setText(units>=2?"\u2665":"\u2661");
+                heartIcons[n].setTextColor(units>=2?0xffff626d:0xff626262);
+            }
         }
-        voiceHearts.setContentDescription("Nyawa "+lives+" dari "+MAX_LIVES);
+        voiceHearts.setContentDescription("Nyawa "+lifeLabel()+" dari "+MAX_LIVES);
         voiceScore.setText(score+"/"+initialCount);
         voiceScore.setContentDescription(score+" jawaban benar dari target "+initialCount);
     }
@@ -483,7 +510,7 @@ public class MainActivity extends Activity {
         int points=initialCount==0?0:Math.round(100f*score/initialCount);
         String report="Nilai akhir: "+points+" / 100\n\n"
             +"Jawaban benar: "+score+"/"+initialCount
-            +"\nSisa nyawa: "+lives+"/"+MAX_LIVES
+            +"\nSisa nyawa: "+lifeLabel()+"/"+MAX_LIVES
             +"\nBenar pada percobaan pertama: "+firstTryScore
             +"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed
             +"\nTotal soal ditampilkan: "+attempted;
@@ -601,10 +628,15 @@ public class MainActivity extends Activity {
         cancel();clearVoiceTask();releaseRecognizer();
         recognitionFailures=0;
         revealed++;firstSeen.add(key(deck.get(i)));
+        lives=Math.max(0,lives-1);
+        updateVoiceHud();
         lastCorrect=false;voiceRevealRequested=true;
-        reveal("Jawaban dibuka");
+        reveal("Jawaban dibuka (-0,5 nyawa)");
         showVoiceCorrection();
-        later(()->speakCorrection(),150);
+        if(lives==0){
+            attempted++;done=true;
+            later(()->finishVoiceSession(),1100);
+        }else later(()->speakCorrection(),150);
     }
     void skipVoiceQuestion(){
         if(!voiceMode||!foreground||done||locked)return;
@@ -638,7 +670,7 @@ public class MainActivity extends Activity {
         if(wrong>=3){
             if(voiceMode){
                 firstSeen.add(key(q));
-                lives=Math.max(0,lives-1);
+                lives=Math.max(0,lives-2);
                 updateVoiceHud();
             }
             reveal("Kesempatan habis");
@@ -717,7 +749,7 @@ public class MainActivity extends Activity {
         int count=selectedCount(pool.size());if(count==0)return;
         cancel();keepNormal();recognitionFailures=0;voiceMode=true;
         autoLanguageSwitch=Build.VERSION.SDK_INT>=34;
-        deck=new ArrayList<>(pool);initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;lives=MAX_LIVES;
+        deck=new ArrayList<>(pool);initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;lives=MAX_LIVES*2;
         locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();mastered.clear();
         if(tts!=null)tts.stop();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
