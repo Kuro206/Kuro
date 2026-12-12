@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     int recognitionFailures, speechToken;
     TextView word,status,progress,answer,voiceWord,voiceCorrection;
     private static final long CORRECTION_VISIBLE_MS=4500;
+    private static final long CORRECT_VISIBLE_MS=3200;
     long correctionShownAt;
     EditText input;
     Button mic,check,next,audio;
@@ -658,10 +659,10 @@ public class MainActivity extends Activity {
                 if(wrong==0)recordSuccess(q);
                 if(voiceMode){
                     if(firstSeen.add(key(q))&&wrong==0)firstTryScore++;
-                    updateVoiceHud();voiceWord.setTextColor(GREEN);tone(true);
+                    updateVoiceHud();showCorrectAnswer();tone(true);
                 }
                 reveal("Benar!");
-                later(()->advance(),voiceMode?1600:900);return;
+                later(()->advance(),CORRECT_VISIBLE_MS);return;
             }
         }
         if(voiceMode&&voice){for(String v:values)if(handleVoiceCommand(v))return;}
@@ -690,7 +691,7 @@ public class MainActivity extends Activity {
     }
     void reveal(String s){
         locked=true;status.setText(s);String[] q=deck.get(i);
-        answer.setText(q[1]+" — "+q[2]);mic.setEnabled(false);check.setEnabled(false);
+        answer.setText(hiragana(q[1])+" — "+q[2]);mic.setEnabled(false);check.setEnabled(false);
         audio.setEnabled(true);next.setText("Lanjut");
     }
 
@@ -762,7 +763,7 @@ public class MainActivity extends Activity {
         if(!voiceMode||!foreground)return;
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){voiceError("Izin mikrofon tidak tersedia.");return;}
         if(done){finishVoiceSession();}else if(locked){
-            if(lastCorrect)later(()->advance(),500);
+            if(lastCorrect){showCorrectAnswer();later(()->advance(),CORRECT_VISIBLE_MS);}
             else {showVoiceCorrection();speakCorrection();}
         }else scheduleListen(650);
     }
@@ -843,6 +844,20 @@ public class MainActivity extends Activity {
         // Silence or a service error is not an incorrect study answer.
         long delay=(error==SpeechRecognizer.ERROR_NO_MATCH||error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT)?900:Math.min(8000,1500L*recognitionFailures);
         scheduleListen(delay);
+    }
+    String hiragana(String reading){
+        StringBuilder out=new StringBuilder();
+        for(char c:java.text.Normalizer.normalize(reading,java.text.Normalizer.Form.NFKC).toCharArray()){
+            out.append(c>='\u30a1'&&c<='\u30f6'?(char)(c-0x60):c);
+        }
+        return out.toString();
+    }
+    void showCorrectAnswer(){
+        String[] q=deck.get(i);
+        voiceWord.setTextColor(GREEN);
+        voiceCorrection.setTextColor(WHITE);
+        voiceCorrection.setText(hiragana(q[1])+"\n"+q[2]);
+        voiceCorrection.setVisibility(View.VISIBLE);
     }
     void showVoiceCorrection(){
         String[] q=deck.get(i);
