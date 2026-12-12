@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         setContentView(container);
         container.requestApplyInsets();
 
-        tts=new TextToSpeech(this,s->{if(s==TextToSpeech.SUCCESS&&tts!=null) ready=tts.setLanguage(Locale.JAPAN)>=0;});
+        tts=new TextToSpeech(this,s->h.post(()->{if(s==TextToSpeech.SUCCESS&&tts!=null){ready=tts.setLanguage(Locale.JAPAN)>=0;if(ready&&page==4&&foreground&&guideStep>=0)sayHimeReaction(guideStep);}}));
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
             @Override public void onStart(String id){}
             @Override public void onDone(String id){h.post(()->finishCorrection(id,false));}
@@ -246,44 +246,71 @@ public class MainActivity extends Activity {
         text(detail,japanese,15,false);
         TextView desc=text(detail,description,13,false);desc.setTextColor(0xffbbbbbb);
     }
+    private TextView himeBubble,himeName;
+    private Button guideNext;
+    private int guideStep=-1;
+    private boolean guideSoundWarned;
+    private static final long DIALOG_MS=3500;
+    private final String[] himeLines={
+        "Halo! Aku Kuro Hime!",
+        "Jawab bacaan kanji dengan suara.",
+        "Tidak perlu menyentuh layar.",
+        "Ucapkan skip atau tsugi e.",
+        "Soalnya akan langsung dilewati.",
+        "Ucapkan reveal atau kotae misete.",
+        "Aku akan tampilkan dan bacakan jawabannya.",
+        "Yosh! Ganbatte!"
+    };
+    private final String[] himeReactions={"うーん","あっ","","よし","","あっ","","がんばって"};
     private void buildVoiceGuide(){
         guidePanel=new ScrollView(this);
         guidePanel.setBackgroundColor(0xff161616);
         LinearLayout root=panelRoot(guidePanel,16);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(brand,new LinearLayout.LayoutParams(-1,-2));
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_kuro);
         brand.addView(logo,new LinearLayout.LayoutParams(dp(30),dp(30)));
         TextView name=text(brand,"Kuro study",18,true);name.setPadding(dp(9),0,0,0);
-        space(root,12);text(root,"Panduan perintah suara",25,true);
-        TextView subtitle=text(root,"Baca dulu sebelum latihan dimulai",15,false);
-        subtitle.setTextColor(0xffcccccc);space(root,8);
+        space(root,12);
+        himeName=text(root,"Kuro Hime",22,true);himeName.setGravity(Gravity.CENTER);
         ImageView illustration=new ImageView(this);
-        illustration.setAdjustViewBounds(true);
         illustration.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        illustration.setContentDescription("Maskot chibi Kuro menjelaskan perintah skip dan reveal.");
+        illustration.setAdjustViewBounds(true);
+        illustration.setContentDescription("Kuro Hime, maskot chibi.");
         try(InputStream raw=getAssets().open("voice_guide.b64");
             android.util.Base64InputStream decoded=new android.util.Base64InputStream(raw,android.util.Base64.DEFAULT)){
             android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeStream(decoded);
-            if(bitmap!=null){illustration.setImageBitmap(bitmap);root.addView(illustration,new LinearLayout.LayoutParams(-1,-2));}
+            if(bitmap!=null){
+                int left=(int)(bitmap.getWidth()*0.65);
+                android.graphics.Bitmap avatar=android.graphics.Bitmap.createBitmap(bitmap,left,0,bitmap.getWidth()-left,bitmap.getHeight());
+                illustration.setImageBitmap(avatar);
+                root.addView(illustration,new LinearLayout.LayoutParams(dp(176),dp(190)));
+            }
         }catch(IOException ignored){}
-        guideCard(root,"»","SKIP / TSUGI E","次へ","Lewati soal dan langsung lanjut ke kanji berikutnya.");
-        guideCard(root,"◉","REVEAL / KOTAE MISETE","答え見せて","Tampilkan dan bacakan jawaban, lalu lanjut otomatis.");
-        space(root,10);
-        TextView tip=text(root,"Tips: jika bahasa Inggris tidak dikenali, gunakan perintah Jepang.",12,false);
-        tip.setTextColor(0xffaaaaaa);
-        space(root,10);
-        guideCountdown=text(root,"Mulai otomatis dalam 7 detik",14,true);
+        himeBubble=new TextView(this);
+        himeBubble.setTextColor(0xff242424);himeBubble.setTextSize(16);himeBubble.setGravity(Gravity.CENTER);
+        himeBubble.setPadding(dp(14),dp(12),dp(14),dp(12));
+        himeBubble.setBackground(bg(0xfffafafa,15,0));
+        himeBubble.setMaxWidth(dp(268));himeBubble.setMinHeight(dp(64));
+        himeBubble.setSingleLine(false);
+        root.addView(himeBubble,new LinearLayout.LayoutParams(-2,-2));
+        space(root,12);
+        guideCountdown=text(root,"Dialog 1 / "+himeLines.length,13,false);
         guideCountdown.setGravity(Gravity.CENTER);
         guideProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        guideProgress.setMax(7000);guideProgress.setProgress(7000);
+        guideProgress.setMax((int)(DIALOG_MS*himeLines.length));
         guideProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffa0e0d7));
         guideProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff484848));
-        root.addView(guideProgress,new LinearLayout.LayoutParams(-1,dp(12)));
+        root.addView(guideProgress,new LinearLayout.LayoutParams(-1,dp(8)));
         space(root,8);
-        Button begin=button(root,"Mulai sekarang",v->startFromGuide());
-        begin.setAllCaps(false);begin.setTextSize(16);begin.setTextColor(Color.BLACK);
-        begin.setBackground(bg(0xffeeeeee,10,0));begin.setMinHeight(dp(48));
+        guideNext=button(root,"Lanjut dialog",v->nextGuideDialog());
+        guideNext.setAllCaps(false);guideNext.setTextSize(16);
+        guideNext.setTextColor(Color.BLACK);guideNext.setBackground(bg(0xffeeeeee,10,0));
+        guideNext.setMinHeight(dp(48));
+        space(root,8);
+        Button skip=button(root,"Skip dialog",v->startFromGuide());
+        skip.setAllCaps(false);skip.setTextColor(WHITE);skip.setBackground(bg(0xff393939,10,0));skip.setMinHeight(dp(44));
         space(root,8);
         Button back=button(root,"Kembali",v->showPage(2));
         back.setAllCaps(false);back.setTextColor(WHITE);back.setBackground(bg(0xff393939,10,0));
@@ -293,14 +320,43 @@ public class MainActivity extends Activity {
         if(guideTick!=null)h.removeCallbacks(guideTick);
         guideTick=null;
     }
+    private void stopHimeVoice(){
+        if(tts!=null){tts.stop();tts.setPitch(1.0f);tts.setSpeechRate(1.0f);}
+    }
+    private void sayHimeReaction(int step){
+        String reaction=himeReactions[step];
+        if(reaction.isEmpty())return;
+        if(!ready||tts==null){
+            if(!guideSoundWarned){guideSoundWarned=true;toast("Suara Jepang belum tersedia. Aktifkan data suara Jepang di pengaturan Text-to-speech Android.");}
+            return;
+        }
+        tts.setPitch(1.27f);tts.setSpeechRate(1.05f);
+        tts.speak(reaction,TextToSpeech.QUEUE_FLUSH,null,"hime-"+step);
+    }
+    private void displayGuideDialog(int step){
+        if(step<0||step>=himeLines.length||step==guideStep)return;
+        guideStep=step;
+        himeBubble.setText(himeLines[step]);
+        guideCountdown.setText("Dialog "+(step+1)+" / "+himeLines.length);
+        guideNext.setText(step==himeLines.length-1?"Mulai latihan":"Lanjut dialog");
+        sayHimeReaction(step);
+    }
     private void openVoiceGuide(){
         if(page!=2||voiceMode||waitingPermission)return;
         if(candidates().isEmpty()){toast("Tidak ada soal untuk pilihan ini.");return;}
         if(!SpeechRecognizer.isRecognitionAvailable(this)){toast("Pengenalan suara Android tidak tersedia.");return;}
-        guideRemaining=7000;guideStarting=false;
+        guideRemaining=DIALOG_MS*himeLines.length;guideStarting=false;
+        guideStep=-1;guideSoundWarned=false;
         showPage(4);guidePanel.scrollTo(0,0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(foreground)resumeGuideTimer();
+    }
+    private void nextGuideDialog(){
+        if(page!=4||!foreground||guideStarting)return;
+        int next=guideStep+1;
+        if(next>=himeLines.length){startFromGuide();return;}
+        guideRemaining=DIALOG_MS*(himeLines.length-next);
+        resumeGuideTimer();
     }
     private void resumeGuideTimer(){
         clearGuideTimer();
@@ -310,10 +366,13 @@ public class MainActivity extends Activity {
             @Override public void run(){
                 if(page!=4||!foreground||guideStarting)return;
                 guideRemaining=Math.max(0,guideDeadline-SystemClock.elapsedRealtime());
-                guideCountdown.setText("Mulai otomatis dalam "+((guideRemaining+999)/1000)+" detik");
-                guideProgress.setProgress((int)guideRemaining);
+                guideProgress.setProgress((int)(DIALOG_MS*himeLines.length-guideRemaining));
                 if(guideRemaining==0){guideTick=null;startFromGuide();}
-                else h.postDelayed(this,100);
+                else{
+                    int step=Math.min(himeLines.length-1,(int)((DIALOG_MS*himeLines.length-guideRemaining)/DIALOG_MS));
+                    displayGuideDialog(step);
+                    h.postDelayed(this,100);
+                }
             }
         };
         guideTick.run();
@@ -345,6 +404,7 @@ public class MainActivity extends Activity {
     private void showPage(int p){
         if(page==4&&p!=4){
             clearGuideTimer();
+            stopHimeVoice();
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         page=p;
@@ -790,6 +850,7 @@ public class MainActivity extends Activity {
         if(page==4){
             if(guideTick!=null)guideRemaining=Math.max(0,guideDeadline-SystemClock.elapsedRealtime());
             clearGuideTimer();
+            stopHimeVoice();
         }
         if(voiceMode){cancel();clearVoiceTask();releaseRecognizer();stopCorrection();if(tones!=null)tones.stopTone();}
         super.onPause();
