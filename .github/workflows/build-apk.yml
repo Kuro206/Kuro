@@ -2,7 +2,7 @@ name: Build Kuro study APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, kuro-hime-2.5]
 jobs:
   build:
     runs-on: ubuntu-latest
