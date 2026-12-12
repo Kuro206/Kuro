@@ -247,7 +247,6 @@ public class MainActivity extends Activity {
         TextView desc=text(detail,description,13,false);desc.setTextColor(0xffbbbbbb);
     }
     private TextView himeBubble,himeName;
-    private Button guideNext;
     private int guideStep=-1;
     private boolean guideSoundWarned;
     private static final long DIALOG_MS=3500;
@@ -261,12 +260,15 @@ public class MainActivity extends Activity {
         "Aku akan tampilkan dan bacakan jawabannya.",
         "Yosh! Ganbatte!"
     };
-    private final String[] himeReactions={"うーん","あっ","","よし","","あっ","","がんばって"};
+    private final String[] himeReactions={"","あっ！","","よしっ！","","あっ！","","がんばって！"};
     private void buildVoiceGuide(){
         guidePanel=new ScrollView(this);
         guidePanel.setBackgroundColor(0xff161616);
         LinearLayout root=panelRoot(guidePanel,16);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
+        // The guide fills the viewport. Taps on its non-button content advance the dialog.
+        guidePanel.setOnClickListener(v->nextGuideDialog());
+        root.setOnClickListener(v->nextGuideDialog());
         LinearLayout brand=new LinearLayout(this);brand.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(brand,new LinearLayout.LayoutParams(-1,-2));
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_kuro);
@@ -304,10 +306,9 @@ public class MainActivity extends Activity {
         guideProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff484848));
         root.addView(guideProgress,new LinearLayout.LayoutParams(-1,dp(8)));
         space(root,8);
-        guideNext=button(root,"Lanjut dialog",v->nextGuideDialog());
-        guideNext.setAllCaps(false);guideNext.setTextSize(16);
-        guideNext.setTextColor(Color.BLACK);guideNext.setBackground(bg(0xffeeeeee,10,0));
-        guideNext.setMinHeight(dp(48));
+        TextView tapHint=text(root,"Ketuk di mana saja untuk lanjut",13,false);
+        tapHint.setTextColor(0xffbdbdbd);tapHint.setGravity(Gravity.CENTER);
+        tapHint.setPadding(dp(4),dp(4),dp(4),dp(4));
         space(root,8);
         Button skip=button(root,"Skip dialog",v->startFromGuide());
         skip.setAllCaps(false);skip.setTextColor(WHITE);skip.setBackground(bg(0xff393939,10,0));skip.setMinHeight(dp(44));
@@ -325,12 +326,13 @@ public class MainActivity extends Activity {
     }
     private void sayHimeReaction(int step){
         String reaction=himeReactions[step];
-        if(reaction.isEmpty())return;
+        if(reaction.isEmpty()){if(tts!=null)tts.stop();return;}
         if(!ready||tts==null){
             if(!guideSoundWarned){guideSoundWarned=true;toast("Suara Jepang belum tersedia. Aktifkan data suara Jepang di pengaturan Text-to-speech Android.");}
             return;
         }
-        tts.setPitch(1.27f);tts.setSpeechRate(1.05f);
+        // Higher, gentler delivery for Kuro Hime; normal kanji audio is reset on guide exit.
+        tts.setPitch(1.52f);tts.setSpeechRate(0.94f);
         tts.speak(reaction,TextToSpeech.QUEUE_FLUSH,null,"hime-"+step);
     }
     private void displayGuideDialog(int step){
@@ -338,7 +340,6 @@ public class MainActivity extends Activity {
         guideStep=step;
         himeBubble.setText(himeLines[step]);
         guideCountdown.setText("Dialog "+(step+1)+" / "+himeLines.length);
-        guideNext.setText(step==himeLines.length-1?"Mulai latihan":"Lanjut dialog");
         sayHimeReaction(step);
     }
     private void openVoiceGuide(){
