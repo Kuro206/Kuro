@@ -28,7 +28,11 @@ final class HimeVoice {
         stop();
         int idx=step==0?0:step==2?1:step==4?2:step==6?3:step==7?4:-1;
         if(idx<0)return;
-        try(AssetFileDescriptor fd=a.getAssets().openFd(path(NAMES[idx]))){
+        playNamed(NAMES[idx]);
+    }
+    void playNamed(String name){
+        stop();
+        try(AssetFileDescriptor fd=a.getAssets().openFd(path(name))){
             MediaPlayer p=new MediaPlayer();player=p;
             p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             p.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());

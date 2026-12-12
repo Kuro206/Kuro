@@ -60,7 +60,11 @@ public class MainActivity extends Activity {
     int lives=MAX_LIVES*2;
     TextView voiceScore;
     LinearLayout voiceHearts;
-    final TextView[] heartIcons=new TextView[MAX_LIVES];
+    final HeartView[] heartIcons=new HeartView[MAX_LIVES];
+    LinearLayout resultPanel,resultActions;
+    TextView resultStatus,resultScore,resultDetail,resultBubble,resultHint;
+    ImageView resultArt;
+    boolean resultNeedsEncouragement;
     final HashSet<String> firstSeen=new HashSet<>();
     final HashSet<String> mastered=new HashSet<>();
     ToneGenerator tones;
@@ -143,7 +147,7 @@ public class MainActivity extends Activity {
         voiceContent.addView(hud,new LinearLayout.LayoutParams(-1,dp(56)));
         voiceHearts=new LinearLayout(this);voiceHearts.setGravity(Gravity.CENTER_VERTICAL);
         for(int n=0;n<MAX_LIVES;n++){
-            TextView heart=new TextView(this);heart.setGravity(Gravity.CENTER);heart.setTextSize(26);
+            HeartView heart=new HeartView(this);
             heart.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             heartIcons[n]=heart;voiceHearts.addView(heart,new LinearLayout.LayoutParams(dp(30),-1));
         }
@@ -165,6 +169,7 @@ public class MainActivity extends Activity {
         buildHome();
         buildVoiceSettings(labels);
         buildVoiceGuide();
+        buildResultPanel();
         setContentView(container);
         container.requestApplyInsets();
 
@@ -429,7 +434,9 @@ public class MainActivity extends Activity {
             stopHimeVoice();
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
+        if(page==5&&p!=5)stopHimeVoice();
         page=p;
+        resultPanel.setVisibility(p==5?View.VISIBLE:View.GONE);
         guidePanel.setVisibility(p==4?View.VISIBLE:View.GONE);
         homePanel.setVisibility(p==0?View.VISIBLE:View.GONE);
         scroll.setVisibility(p==1?View.VISIBLE:View.GONE);
@@ -470,56 +477,117 @@ public class MainActivity extends Activity {
         if(tones!=null)try{tones.startTone(good?ToneGenerator.TONE_PROP_ACK:ToneGenerator.TONE_PROP_NACK,good?120:160);}catch(RuntimeException ignored){}
     }
     private String lifeLabel(){return (lives/2)+(lives%2==0?"":",5");}
-    private static final class HalfHeartSpan extends android.text.style.ReplacementSpan {
-        @Override public int getSize(android.graphics.Paint p,CharSequence text,int start,int end,android.graphics.Paint.FontMetricsInt fm){
-            if(fm!=null)p.getFontMetricsInt(fm);
-            return (int)Math.ceil(p.measureText("\u2665"));
-        }
-        @Override public void draw(android.graphics.Canvas c,CharSequence text,int start,int end,float x,int top,int y,int bottom,android.graphics.Paint p){
-            android.graphics.Paint paint=new android.graphics.Paint(p);
-            float width=paint.measureText("\u2665");
-            paint.setColor(0xff626262);
-            c.drawText("\u2665",x,y,paint);
-            int save=c.save();
-            c.clipRect(x,top,x+width/2f,bottom);
-            paint.setColor(0xffff626d);
-            c.drawText("\u2665",x,y,paint);
-            c.restoreToCount(save);
+    private static final class HeartView extends View {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path heart=new android.graphics.Path();
+        private int units=2;
+        HeartView(Context c){super(c);}
+        void setUnits(int n){units=Math.max(0,Math.min(2,n));invalidate();}
+        @Override protected void onDraw(android.graphics.Canvas c){
+            super.onDraw(c);
+            float size=Math.min(getWidth(),getHeight())*0.86f;
+            int state=c.save();
+            c.translate((getWidth()-size)/2f,(getHeight()-size)/2f);
+            c.scale(size/32f,size/32f);
+            heart.reset();heart.moveTo(16,29);
+            heart.cubicTo(13,26,1,18,1,9);
+            heart.cubicTo(1,1,11,-1,16,6);
+            heart.cubicTo(21,-1,31,1,31,9);
+            heart.cubicTo(31,18,19,26,16,29);heart.close();
+            paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xff626268);
+            c.drawPath(heart,paint);
+            if(units>0){
+                int clip=c.save();c.clipRect(0,0,units==1?16:32,32);
+                paint.setColor(0xffff596b);c.drawPath(heart,paint);c.restoreToCount(clip);
+            }
+            c.restoreToCount(state);
         }
     }
     private void updateVoiceHud(){
         if(voiceScore==null)return;
-        for(int n=0;n<MAX_LIVES;n++){
-            int units=lives-n*2;
-            if(units==1){
-                android.text.SpannableString half=new android.text.SpannableString("\u2665");
-                half.setSpan(new HalfHeartSpan(),0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                heartIcons[n].setText(half);
-                heartIcons[n].setTextColor(0xffff626d);
-            }else{
-                heartIcons[n].setText(units>=2?"\u2665":"\u2661");
-                heartIcons[n].setTextColor(units>=2?0xffff626d:0xff626262);
-            }
-        }
+        for(int n=0;n<MAX_LIVES;n++)heartIcons[n].setUnits(lives-n*2);
         voiceHearts.setContentDescription("Nyawa "+lifeLabel()+" dari "+MAX_LIVES);
         voiceScore.setText(score+"/"+initialCount);
         voiceScore.setContentDescription(score+" jawaban benar dari target "+initialCount);
     }
+    private void buildResultPanel(){
+        resultPanel=new LinearLayout(this);
+        resultPanel.setOrientation(LinearLayout.VERTICAL);
+        resultPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        resultPanel.setPadding(dp(16),dp(14),dp(16),dp(12));
+        resultPanel.setBackgroundColor(0xff161616);
+        container.addView(resultPanel,new FrameLayout.LayoutParams(-1,-1));
+        resultPanel.setVisibility(View.GONE);
+        resultPanel.setOnClickListener(v->encourageAfterFail());
+        resultStatus=text(resultPanel,"",23,true);resultStatus.setGravity(Gravity.CENTER);
+        resultScore=text(resultPanel,"",48,true);resultScore.setGravity(Gravity.CENTER);
+        resultDetail=text(resultPanel,"",14,false);resultDetail.setGravity(Gravity.CENTER);
+        resultDetail.setTextColor(0xffcccccc);resultDetail.setPadding(0,0,0,dp(8));
+        resultArt=new ImageView(this);
+        resultArt.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        resultPanel.addView(resultArt,new LinearLayout.LayoutParams(-1,0,1));
+        resultArt.setOnClickListener(v->encourageAfterFail());
+        resultBubble=text(resultPanel,"",16,true);
+        resultBubble.setTextColor(0xff242424);resultBubble.setGravity(Gravity.CENTER);
+        resultBubble.setPadding(dp(16),dp(10),dp(16),dp(10));
+        resultBubble.setMaxWidth(dp(280));resultBubble.setBackground(bg(0xfffafafa,15,0));
+        resultBubble.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+        resultBubble.setOnClickListener(v->encourageAfterFail());
+        resultHint=text(resultPanel,"",12,false);resultHint.setGravity(Gravity.CENTER);
+        resultHint.setTextColor(0xffaaaaaa);resultHint.setPadding(0,dp(7),0,dp(7));
+        resultActions=new LinearLayout(this);resultActions.setOrientation(LinearLayout.HORIZONTAL);
+        resultPanel.addView(resultActions,new LinearLayout.LayoutParams(-1,-2));
+        Button again=new Button(this);again.setText("Latihan lagi");again.setAllCaps(false);
+        again.setOnClickListener(v->showPage(2));
+        resultActions.addView(again,new LinearLayout.LayoutParams(0,dp(48),1));
+        Button home=new Button(this);home.setText("Menu utama");home.setAllCaps(false);
+        home.setOnClickListener(v->showPage(0));
+        resultActions.addView(home,new LinearLayout.LayoutParams(0,dp(48),1));
+    }
+    private void setResultArt(String pose){
+        resultArt.setImageDrawable(null);
+        try(InputStream in=getAssets().open("hime/result_"+pose+".png")){
+            resultArt.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
+        }catch(IOException ignored){
+            try(InputStream raw=getAssets().open("voice_guide.b64");
+                android.util.Base64InputStream decoded=new android.util.Base64InputStream(raw,android.util.Base64.DEFAULT)){
+                android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeStream(decoded);
+                if(bitmap!=null){
+                    int left=(int)(bitmap.getWidth()*0.65);
+                    resultArt.setImageBitmap(android.graphics.Bitmap.createBitmap(bitmap,left,0,bitmap.getWidth()-left,bitmap.getHeight()));
+                }
+            }catch(IOException ignoredAgain){}
+        }
+        resultArt.setContentDescription("Kuro Hime "+pose);
+    }
+    private void encourageAfterFail(){
+        if(page!=5||!resultNeedsEncouragement)return;
+        resultNeedsEncouragement=false;
+        setResultArt("encourage");
+        resultBubble.setText("Gapapa, coba lagi nanti!");
+        resultHint.setText("");
+        resultActions.setVisibility(View.VISIBLE);
+        voice().playNamed("result_daijoubu");
+    }
     private void finishVoiceSession(){
         if(!voiceMode)return;
-        boolean targetReached=score>=initialCount;
-        int points=initialCount==0?0:Math.round(100f*score/initialCount);
-        String report="Nilai akhir: "+points+" / 100\n\n"
-            +"Jawaban benar: "+score+"/"+initialCount
-            +"\nSisa nyawa: "+lifeLabel()+"/"+MAX_LIVES
-            +"\nBenar pada percobaan pertama: "+firstTryScore
-            +"\nDilewati: "+skipped+"\nJawaban dibuka: "+revealed
-            +"\nTotal soal ditampilkan: "+attempted;
-        String heading=targetReached?"Target tercapai!":lives==0?"Nyawa habis!":"Latihan selesai";
+        int correct=score,total=initialCount;
+        String remaining=lifeLabel();
+        boolean passed=total>0&&(long)correct*100>=75L*total;
+        String points=total==0?"0":new java.text.DecimalFormat("0.##",new java.text.DecimalFormatSymbols(new Locale("id","ID"))).format(100.0*correct/total);
+        String detail="Jawaban benar: "+correct+"/"+total+"   •   Nyawa: "+remaining+"/3\nLulus minimal 75%";
         exitVoiceMode();
-        new android.app.AlertDialog.Builder(this).setTitle(heading).setMessage(report)
-            .setPositiveButton("Latihan lagi",(d,w)->showPage(2))
-            .setNegativeButton("Menu utama",(d,w)->showPage(0)).show();
+        resultNeedsEncouragement=!passed;
+        resultStatus.setText(passed?"LULUS":"TIDAK LULUS");
+        resultStatus.setTextColor(passed?GREEN:RED);
+        resultScore.setText(points+"%");
+        resultDetail.setText(detail);
+        setResultArt(passed?"proud":"confused");
+        resultBubble.setText(passed?"Selamat! Kamu berhasil! Aku bangga padamu!":"...");
+        resultHint.setText(passed?"":"Ketuk di mana saja untuk lanjut");
+        resultActions.setVisibility(passed?View.VISIBLE:View.GONE);
+        showPage(5);
+        voice().playNamed(passed?"result_jajan":"result_etto");
     }
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
@@ -939,11 +1007,13 @@ public class MainActivity extends Activity {
             clearGuideTimer();
             stopHimeVoice();
         }
+        if(page==5)stopHimeVoice();
         if(voiceMode){cancel();clearVoiceTask();releaseRecognizer();stopCorrection();if(tones!=null)tones.stopTone();}
         super.onPause();
     }
     @Override public void onBackPressed(){
         if(voiceMode){exitVoiceMode();return;}
+        if(page==5){if(resultNeedsEncouragement)encourageAfterFail();else showPage(2);return;}
         if(page==4){showPage(2);return;}
         if(page==1){cancel();if(locked&&lastCorrect)advanceNormalBeforeSwitch();if(tts!=null)tts.stop();showPage(0);return;}
         if(page==2){showPage(0);return;}
