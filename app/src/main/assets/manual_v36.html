@@ -80,7 +80,11 @@ let pendingAction=null,deadline=0,remaining=0,paused=false,wrongThisQuestion=fal
 function cancel(){clearTimeout(timer);timer=null;pendingAction=null;remaining=0}
 function schedule(action,delay){cancel();pendingAction=action;remaining=delay;if(!paused)armTimer()}
 function armTimer(){if(!pendingAction)return;deadline=Date.now()+remaining;timer=setTimeout(()=>{const action=pendingAction;timer=null;pendingAction=null;remaining=0;if(action)action()},remaining)}
-function nativePause(){if(paused)return;paused=true;if(timer!==null){remaining=Math.max(0,deadline-Date.now());clearTimeout(timer);timer=null}}
+let audioRequest=0,audioAction=null;
+function stopAudio(){audioRequest++;audioAction=null;try{if(window.KuroNative)window.KuroNative.stopAudio()}catch(e){}}
+function nativeAudioDone(request){if(request!==audioRequest||!audioAction)return;const action=audioAction;audioAction=null;schedule(action,700)}
+function speakReveal(action,delay){if(window.KuroNative&&typeof window.KuroNative.speakAnswer==="function"){stopAudio();audioAction=action;window.KuroNative.speakAnswer(deck[idx][0],deck[idx][1],audioRequest)}else schedule(action,delay)}
+function nativePause(){if(audioAction){const action=audioAction;stopAudio();schedule(action,700)}if(paused)return;paused=true;if(timer!==null){remaining=Math.max(0,deadline-Date.now());clearTimeout(timer);timer=null}}
 function nativeResume(){if(!paused)return;paused=false;if(pendingAction)armTimer()}
 function recordOutcome(good){try{if(window.KuroNative&&deck[idx])window.KuroNative.recordOutcome(deck[idx][0],deck[idx][1],good)}catch(e){}}
 function rememberSettings(){try{localStorage.setItem('kuro_manual_v36',JSON.stringify({chapter:+$('chapter').value,shuffle:$('shuffle').checked,auto:$('auto').checked}))}catch(e){}}
@@ -100,13 +104,13 @@ function render(notice=''){
 function showAnswer(){let q=deck[idx];$('answer').textContent=q[1]+' · '+romanize(q[1])+' · '+q[2]}
 function lock(){locked=true;stableText=input.value;$('reveal').disabled=true;hud()}
 function accept(){if(!active||paused||locked||composing||!isCorrect(input.value,deck[idx][1]))return false;correct++;if(!wrongThisQuestion)recordOutcome(true);lock();$('skip').disabled=true;status('Benar!','correct');showAnswer();schedule(advance,800);return true}
-function submitWrong(){if(!active||paused||locked||composing)return;if(accept())return;if(!norm(input.value))return;input.value='';stableText='';wrongThisQuestion=true;recordOutcome(false);lives=Math.max(0,lives-2);hud();if(!lives){lock();$('skip').disabled=true;status('Nyawa habis','wrong');showAnswer();schedule(()=>finish(true),1400)}else{status('Belum tepat · −1 nyawa','wrong');focusInput()}}
-function reveal(){if(!active||paused||locked||composing)return;reveals++;lives=Math.max(0,lives-1);input.value='';lock();status(lives?'Jawaban dibuka · −½ nyawa':'Jawaban dibuka · nyawa habis','reveal');showAnswer();if(!lives){$('skip').disabled=true;schedule(()=>finish(true),2200)}else{$('skipLabel').innerHTML='Lanjut<small>Soal berikutnya</small>';schedule(advance,2500)}focusInput()}
+function submitWrong(){if(!active||paused||locked||composing)return;if(accept())return;if(!norm(input.value))return;input.value='';stableText='';wrongThisQuestion=true;recordOutcome(false);lives=Math.max(0,lives-2);hud();if(!lives){lock();$('skip').disabled=true;status('Nyawa habis','wrong');showAnswer();speakReveal(()=>finish(true),1400)}else{status('Belum tepat · −1 nyawa','wrong');focusInput()}}
+function reveal(){if(!active||paused||locked||composing)return;reveals++;lives=Math.max(0,lives-1);input.value='';lock();status(lives?'Jawaban dibuka · −½ nyawa':'Jawaban dibuka · nyawa habis','reveal');showAnswer();if(!lives){$('skip').disabled=true;speakReveal(()=>finish(true),2200)}else{$('skipLabel').innerHTML='Lanjut<small>Soal berikutnya</small>';speakReveal(advance,2500)}focusInput()}
 function skip(){if(!active||paused||composing||$('skip').disabled)return;if(locked){advance();return}skips++;advance()}
-function advance(){if(!active)return;cancel();if(lives<=0){finish(true);return}idx++;if(idx>=deck.length){let passed=correct*100>=deck.length*80;if(passed&&settings.auto&&chapter<data.length-1){startChapter(chapter+1,'Bab '+(chapter+1)+' lulus!');return}finish(false);return}render()}
-function finish(exhausted){if(!active)return;cancel();active=false;locked=true;input.blur();resultPassed=!exhausted&&correct*100>=deck.length*80;let percent=Math.floor(correct*100/deck.length);
+function advance(){if(!active)return;stopAudio();cancel();if(lives<=0){finish(true);return}idx++;if(idx>=deck.length){let passed=correct*100>=deck.length*80;if(passed&&settings.auto&&chapter<data.length-1){startChapter(chapter+1,'Bab '+(chapter+1)+' lulus!');return}finish(false);return}render()}
+function finish(exhausted){if(!active)return;stopAudio();cancel();active=false;locked=true;input.blur();resultPassed=!exhausted&&correct*100>=deck.length*80;let percent=Math.floor(correct*100/deck.length);
  $('resultChapter').textContent='Hasil · Bab '+(chapter+1);$('resultReason').textContent=exhausted?'Nyawa habis':resultPassed?'Latihan selesai':'Nilai di bawah 80%';$('resultTitle').textContent=resultPassed?'Bab lulus!':'Belum lulus';$('resultScore').textContent=percent+'%';$('resultScore').classList.toggle('fail',!resultPassed);$('resultDetail').textContent=correct+' dari '+deck.length+' soal benar · Sisa nyawa '+(lives/2).toLocaleString('id-ID');$('correctCount').textContent=correct;$('skipCount').textContent=skips;$('revealCount').textContent=reveals;$('nextChapter').hidden=!resultPassed||chapter===data.length-1;screen('result')}
-function setup(){cancel();active=false;locked=false;composing=false;input.blur();screen('setup')}
+function setup(){stopAudio();cancel();active=false;locked=false;composing=false;input.blur();screen('setup')}
 data.forEach((_,i)=>$('chapter').add(new Option('Bab '+(i+1)+(i<25?' · Minna no Nihongo I':' · Minna no Nihongo II'),i)));
 $('datasetInfo').textContent=data.length+' bab · '+data.reduce((sum,ch)=>sum+ch.length,0)+' contoh soal';restoreSettings();
 for(const id of ['chapter','shuffle','auto'])$(id).addEventListener('change',rememberSettings);

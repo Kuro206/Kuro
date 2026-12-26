@@ -29,3 +29,15 @@ assert.ok(outcomes.some(x=>x[0]==='先生'&&x[2]===true));type('bad');enter();as
 run('nativeBack()');assert.equal(e('setup').hidden,false);run('nativeBack()');assert.equal(context.location.href,'kuro://home');
 assert.ok(storage.get('kuro_manual_v36'));
 console.log('PASS: 250 kana/romaji, real JS event handlers in simulated DOM, 3/half lives, Enter, IME, auto correct, reveal timer, skip, pass/fail, auto and manual next, shuffle, end of last chapter, simulated focus.');
+
+// Native bridge happy path: wait until the bilingual sequence completes, ignore stale callbacks.
+let requests=[];
+context.window.KuroNative.speakAnswer=(...args)=>requests.push(args);
+context.window.KuroNative.stopAudio=()=>{};
+start(0,false);e('reveal').onclick();
+assert.equal(requests.length,1);assert.deepEqual(requests[0].slice(0,2),['先生','せんせい']);
+tick();assert.equal(e('word').textContent,'先生');
+run('nativeAudioDone('+requests[0][2]+')');tick();assert.equal(e('word').textContent,'学生');
+e('reveal').onclick();let stale=requests[1][2];e('skip').onclick();run('nativeAudioDone('+stale+')');tick();assert.equal(e('word').textContent,'会社員');
+e('reveal').onclick();run('nativePause()');tick();assert.equal(e('word').textContent,'会社員');run('nativeResume()');tick();assert.equal(e('word').textContent,'医者');
+console.log('PASS: native hybrid reveal waits for completion; stale callbacks and background pause do not advance twice.');

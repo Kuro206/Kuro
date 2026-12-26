@@ -2,7 +2,7 @@ name: Build Kuro Study APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta, kuro-study-v3.8-learning]
+    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta, kuro-study-v3.8-learning, kuro-study-v3.8.1-zeta-indo, kuro-study-v3.9-phase9-zeta]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,42 +26,57 @@ jobs:
         run: |
           node tests/manual_logic.cjs
           python3 tests/verify_zeta.py
+          mkdir -p /tmp/zeta-routing
+          javac -encoding UTF-8 -d /tmp/zeta-routing app/src/main/java/id/kanjimaster/ZetaVocabulary.java app/src/main/java/id/kanjimaster/ZetaResults.java tests/ZetaRoutingTest.java
+          java -cp /tmp/zeta-routing id.kanjimaster.ZetaRoutingTest
           python3 tests/verify_courses.py
+          python3 tests/verify_hybrid.py
       - run: gradle --no-daemon --stacktrace assembleDebug
       - name: Verify APK version and runtime assets
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > apk-badging.txt
-          grep -q "versionCode='20'" apk-badging.txt
-          grep -q "versionName='3.8'" apk-badging.txt
+          grep -q "versionCode='24'" apk-badging.txt
+          grep -q "versionName='3.9.2-preview'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           python3 - <<'PYAPK'
           import zipfile,json,hashlib
           manifest=json.load(open("voicepack_audit/manifest.json"))
+          addon=json.load(open("app/src/main/assets/hime/manifest_v2.2_addon.json"))
+          clips=manifest["clips"]+addon["clips"]
           with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as z:
               assert z.testzip() is None
               audio={n for n in z.namelist() if n.startswith("assets/hime/") and n.endswith(".m4a")}
-              expected={"assets/"+c["path"] for c in manifest["clips"]}
-              assert audio==expected and len(audio)==283
-              for c in manifest["clips"]:
+              expected={"assets/"+c["path"] for c in clips}
+              assert audio==expected and len(audio)==548
+              for c in clips:
                   n="assets/"+c["path"]
                   assert hashlib.sha256(z.read(n)).hexdigest()==c["sha256"],n
                   assert z.getinfo(n).compress_type==zipfile.ZIP_STORED,n
+              assert json.loads(z.read("assets/hime/manifest_v2.2_addon.json"))==addon
               assert "assets/manual_v36.html" in z.namelist()
               assert "assets/words.txt" in z.namelist()
               assert "assets/courses/ssw.json" in z.namelist()
               assert "assets/courses/bunpou.json" in z.namelist()
+              from pathlib import Path
+              for path in Path("app/src/main/assets/curriculum").rglob("*"):
+                  if path.is_file():
+                      name=str(path.relative_to("app/src/main"))
+                      assert hashlib.sha256(z.read(name)).hexdigest()==hashlib.sha256(path.read_bytes()).hexdigest(),name
+              for path in Path("app/src/main/assets/courses").glob("*.json"):
+                  name=str(path.relative_to("app/src/main"))
+                  assert z.read(name)==path.read_bytes(),name
               assert not any(n.startswith(("assets/backup_assets/","assets/master/","assets/scripts/","assets/voicepack_audit/")) for n in z.namelist())
-          print("PASS: 283 Zeta audio entries, SHA-256, no compression and no backup/masters.")
+          print("PASS: 548 Zeta audio entries, Phase 9 course datasets, SHA-256, no compression and no backup/masters.")
           PYAPK
-          cp "$APK" Kuro_Study_v3.8_Learning_debug.apk
-          sha256sum Kuro_Study_v3.8_Learning_debug.apk > Kuro_Study_v3.8_Learning_debug.apk.sha256
+          cp "$APK" Kuro_Study_v3.9.2_Hybrid_debug.apk
+          sha256sum Kuro_Study_v3.9.2_Hybrid_debug.apk > Kuro_Study_v3.9.2_Hybrid_debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Kuro_Study_v3.8_Learning_debug
+          name: Kuro_Study_v3.9.2_Hybrid_debug
           path: |
-            Kuro_Study_v3.8_Learning_debug.apk
-            Kuro_Study_v3.8_Learning_debug.apk.sha256
+            Kuro_Study_v3.9.2_Hybrid_debug.apk
+            Kuro_Study_v3.9.2_Hybrid_debug.apk.sha256
             apk-badging.txt
           if-no-files-found: error

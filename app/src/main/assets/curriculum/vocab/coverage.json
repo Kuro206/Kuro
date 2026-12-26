@@ -1,0 +1,38 @@
+{
+  "N5": {
+    "total": 674,
+    "primary_gloss_done": 674,
+    "primary_gloss_pending": 0,
+    "example_translation_pending": true,
+    "bilingual_example_entries": 10,
+    "bilingual_examples_pending": 664
+  },
+  "N4": {
+    "total": 630,
+    "primary_gloss_done": 630,
+    "primary_gloss_pending": 0,
+    "example_translation_pending": true,
+    "bilingual_example_entries": 5,
+    "bilingual_examples_pending": 625
+  },
+  "N3": {
+    "total": 1658,
+    "primary_gloss_done": 1658,
+    "primary_gloss_pending": 0,
+    "example_translation_pending": true,
+    "bilingual_example_entries": 130,
+    "bilingual_examples_pending": 1528
+  },
+  "N2": {
+    "total": 1776,
+    "primary_gloss_done": 0,
+    "primary_gloss_pending": 1776,
+    "example_translation_pending": true
+  },
+  "N1": {
+    "total": 3070,
+    "primary_gloss_done": 0,
+    "primary_gloss_pending": 3070,
+    "example_translation_pending": true
+  }
+}

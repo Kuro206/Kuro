@@ -14,6 +14,12 @@ final class ZetaVocabulary {
     static String path(String[] word) {
         return word==null||word.length<3?null:AUDIO.get(key(word[0],word[1],word[2]));
     }
+    /** Exactly the same checked vocabulary identity is used for both languages. */
+    static String meaningPath(String[] word) {
+        String japanese=path(word);
+        if(japanese==null)return null;
+        return "hime/meanings/"+japanese.substring("hime/vocabulary/".length());
+    }
     static {
         add("先生","せんせい","Guru","hime/vocabulary/vocab_0001.m4a");
         add("学生","がくせい","Pelajar","hime/vocabulary/vocab_0002.m4a");

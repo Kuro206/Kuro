@@ -1,0 +1,32 @@
+{
+  "N5": {
+    "words": 674,
+    "id_gloss": 674,
+    "audio_ja": 47,
+    "audio_id": 60
+  },
+  "N4": {
+    "words": 630,
+    "id_gloss": 630,
+    "audio_ja": 25,
+    "audio_id": 46
+  },
+  "N3": {
+    "words": 1658,
+    "id_gloss": 1658,
+    "audio_ja": 7,
+    "audio_id": 18
+  },
+  "N2": {
+    "words": 1776,
+    "id_gloss": 0,
+    "audio_ja": 0,
+    "audio_id": 0
+  },
+  "N1": {
+    "words": 3070,
+    "id_gloss": 0,
+    "audio_ja": 3,
+    "audio_id": 0
+  }
+}

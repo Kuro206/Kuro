@@ -1,0 +1,20 @@
+# Kuro Study V3.9 — progress phase 9
+This checkpoint continues the prior curriculum database. Not a production release/APK. The task remains active.
+
+## New content and exact counts
+- Bunpou: 665 study units: 526 localized core entries and 139 original extensions. Totals by level: N5 (111), N4 (117), N3 (128), N2 (158), N1 (151). 1,943 translated examples and 1,995 exercises. Extensions include functional expressions, suffixes and discourse connectors; these are not claimed to be 665 officially enumerated unique JLPT patterns. Cloze targets were checked against the exact source examples; the other questions cover sentence meaning and choosing the matching Japanese sentence. Translation questions intentionally contain Indonesian even in Japanese mode. This is not an official JLPT exam question bank.
+- Kanji: N5–N1, 2,383 characters, 7,149 generated practice questions (meaning, reading, reverse recognition); N5–N3 (640 characters) were model-checked against the existing dictionary glosses; 83 glosses revised, and all 640 now link to 2–6 Indonesian vocabulary examples (2,410 links total). N2–N1 short glosses retain the prior unreviewed status. Programmatic distractor screening removes literal overlaps, but native linguistic review is still necessary.
+- SSW: 10 custom chapters, 61 subtopics, 191 original practice questions, plus 30 new chapter-evaluation questions and per-chapter review pools (5 sampled questions + 3 new scenario questions per attempt). Evaluation is data only; runtime shuffling and progress are not integrated yet. Phase 7 adds eight subtopics and 32 questions on allergen control, cleaning verification, temperature logs, traceability, HACCP preparation, protective equipment, safety signs and food/worker safety. Content remains a supplementary guide; official 5.1 scope and detailed facts still need final review.
+- Hanabira: 828 source rows, 188 screened candidate records separated from the core dataset. Candidate rows still not localized are not counted as completed lessons.
+- JLPT vocabulary: 7,808 source records retained; 2,962 now have independently written primary Indonesian glosses (674/674 N5, 630/630 N4, 1,658/1,658 N3), with bidirectional flashcard prompts. N2 (1,776) and N1 (3,070) are still awaiting glosses (4,846). New original bilingual examples: N5 10, N4 5, N3 130 (145 in total, with full kanji furigana notation). Every previously missing-example record in N5–N3 has an example now, but 2,817 entries still need bilingual examples; the English source examples are retained unchanged. Detailed meanings and linguistic review are also pending. Recall prompts are flashcards, not exact-match answer validators.
+- Minna 1–50 legacy file and voice pack unchanged; exact chapter vocabulary remains open. A permitted chapter reference is needed before making claims about book-specific coverage.
+- No APK, no GitHub push, no change to the original 283 Zeta clips.
+
+## License
+OpenJLPT and orme-jp data and derivatives: CC BY-SA 4.0, retain the earlier license notices included in base. Hanabira source content: CC BY 4.0, © hanabira.org, https://hanabira.org and https://github.com/tristcoil/hanabira.org-japanese-content; candidate records filtered and reshaped. For OTAFF, this is an original standalone study supplement rather than reproducing the official module. See SSW references in JSON.
+
+## Build order
+Run build_localized_grammar.py, build_grammar_expansion.py (rebuilds core itself), ssw_detail_phase2.py, ssw_detail_phase3.py, build_ssw_evaluations.py, build_vocab_localized.py, build_vocab_examples.py, build_kanji_practice.py, link_kanji_vocab.py, then verify_curriculum_work.py from the project root.
+
+## Next
+For the user’s requested N5–N3 focus, complete bilingual vocabulary examples and further semantic review; acquire permitted Minna chapter references. After lower-level scope, continue N2/N1 and the approximate 780 Bunpou study-unit objective subject to actual distinct coverage. Complete SSW detail and evaluation review. Do not replace the Android course data or build APK until the criteria are met.

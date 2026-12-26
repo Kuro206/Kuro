@@ -75,9 +75,38 @@ public class MainActivity extends Activity {
     Runnable pending, voiceTask, speechTimeout;
     SharedPreferences prefs;
 
+    private String jlptLevel,kind;
+    private boolean jlpt;
+    private void loadJlpt() throws IOException {
+        String file="curriculum/"+kind+"/"+jlptLevel+".tsv";
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(getAssets().open(file),"UTF-8"))){
+            String line;ArrayList<String[]> block=null;
+            while((line=reader.readLine())!=null){
+                String[] q=line.split("\\t",-1);
+                if(q.length!=6||q[1].isEmpty())throw new IOException("Invalid JLPT row");
+                if(block==null||block.size()==25){block=new ArrayList<>();chapters.add(block);}
+                block.add(q);
+            }
+        }
+    }
+    private boolean matchesReading(String[] q,String value){
+        String n=norm(value);
+        if(n.isEmpty())return false;
+        if(norm(q[1]).equals(n))return true;
+        if(jlpt)for(String alt:q[5].split("、"))if(n.equals(norm(alt)))return true;
+        return false;
+    }
+    private String readingText(String[] q){
+        return jlpt&&kind.equals("kanji")?q[5]:hiragana(q[1]);
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        prefs=getSharedPreferences("progress",0);
+        jlptLevel=getIntent().getStringExtra("jlpt");kind=getIntent().getStringExtra("kind");
+        jlpt=jlptLevel!=null&&jlptLevel.matches("N[1-5]")&&("kanji".equals(kind)||"vocab".equals(kind));
+        prefs=getSharedPreferences(jlpt?"jlpt_voice_"+jlptLevel+"_"+kind:"progress",0);
+        if(jlpt){
+            try{loadJlpt();}catch(IOException e){toast("Data JLPT tidak dapat dibuka.");finish();return;}
+        }else
         try (BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open("words.txt"),"UTF-8"))) {
             String l;
             while((l=r.readLine())!=null) {
@@ -134,7 +163,7 @@ public class MainActivity extends Activity {
         space(root,7);
         spinner=new Spinner(this);
         ArrayList<String> labels=new ArrayList<>();
-        for(int j=0;j<chapters.size();j++) labels.add("Bab "+(j+1));
+        for(int j=0;j<chapters.size();j++) labels.add((jlpt?"Kel. ":"Bab ")+(j+1));
         ArrayAdapter<String> chapterAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,labels);
         chapterAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(chapterAdapter);
@@ -230,7 +259,7 @@ public class MainActivity extends Activity {
         updateVoiceHud();
         voiceContent.addView(voiceWord,new LinearLayout.LayoutParams(-1,0,1));
         voiceCorrection=new TextView(this);
-        voiceCorrection.setTextColor(WHITE);voiceCorrection.setTextSize(22);
+        voiceCorrection.setTextColor(WHITE);voiceCorrection.setTextSize(jlpt?18:22);
         voiceCorrection.setGravity(Gravity.CENTER);
         voiceCorrection.setPadding(dp(18),dp(12),dp(18),dp(28));
         voiceCorrection.setVisibility(View.GONE);
@@ -252,7 +281,7 @@ public class MainActivity extends Activity {
             public void onItemSelected(AdapterView<?> p,View v,int pos,long id){if(pos!=b&&page==1) start(pos,false);}
         });
         shuffle.setOnCheckedChangeListener((v,c)->{if(page==1)start(b,false);});
-        showPage(0);
+        if(jlpt)openSettings();else showPage(0);
     }
 
     private void submitManual(){
@@ -324,11 +353,13 @@ public class MainActivity extends Activity {
     }
     private void buildVoiceSettings(ArrayList<String> labels){
         configPanel=new ScrollView(this);LinearLayout root=panelRoot(configPanel,20);
-        text(root,"Mode suara otomatis",25,true);text(root,"Pengaturan latihan",15,false);
+        text(root,jlpt?"JLPT "+jlptLevel+" · "+(kind.equals("kanji")?"Kanji":"Kosakata"):"Mode suara otomatis",25,true);
+        text(root,jlpt?"Ucapkan bacaan Jepang, “skip”, atau “reveal”. Setiap kelompok berisi hingga 25 entri.":"Pengaturan latihan",15,false);
+        if(jlpt&&kind.equals("kanji"))text(root,"Satu bacaan on atau kun yang terdaftar sudah cukup.",14,false);
         space(root,20);
         text(root,"Urutan soal",15,true);
-        orderChoice=optionSpinner(root,Arrays.asList("Berurutan","Acak dalam satu bab","Acak antar bab","Fokus kanji yang sulit"));
-        orderChoice.setSelection(2);
+        orderChoice=optionSpinner(root,jlpt?Arrays.asList("Berurutan","Acak satu kelompok","Acak antar kelompok","Fokus soal sulit"):Arrays.asList("Berurutan","Acak dalam satu bab","Acak antar bab","Fokus kanji yang sulit"));
+        orderChoice.setSelection(jlpt?0:2);
         rangeRow=new LinearLayout(this);rangeRow.setOrientation(LinearLayout.HORIZONTAL);root.addView(rangeRow);
         LinearLayout left=new LinearLayout(this);left.setOrientation(1);
         LinearLayout right=new LinearLayout(this);right.setOrientation(1);
@@ -339,8 +370,8 @@ public class MainActivity extends Activity {
         toChoice.setSelection(Math.min(9,chapters.size()-1));space(root,12);
         text(root,"Target jawaban benar",15,true);countChoice=optionSpinner(root,Arrays.asList("10 soal","30 soal","50 soal","Semua soal"));countChoice.setSelection(1);
         availableLabel=text(root,"",13,false);availableLabel.setTextColor(0xffbdbdbd);
-        repeatChoice=new CheckBox(this);repeatChoice.setText("Prioritaskan pengulangan kanji yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
-        text(root,"3 nyawa. Tiga kesalahan pada satu kanji mengurangi satu nyawa. Reveal mengurangi setengah nyawa. Kanji yang benar tidak diulang.",13,false);
+        repeatChoice=new CheckBox(this);repeatChoice.setText("Prioritaskan pengulangan soal yang salah");repeatChoice.setChecked(true);root.addView(repeatChoice);
+        text(root,"3 nyawa. Tiga kesalahan pada satu soal mengurangi satu nyawa. Reveal mengurangi setengah nyawa. Soal yang benar tidak diulang.",13,false);
         space(root,20);Button go=button(root,"Mulai belajar",v->openVoiceGuide());
         go.setAllCaps(false);go.setTextSize(17);go.setTextColor(Color.BLACK);go.setBackground(bg(0xffeeeeee,9,0));go.setMinHeight(dp(52));
         space(root,8);button(root,"Kembali ke menu utama",v->showPage(0));
@@ -372,6 +403,8 @@ public class MainActivity extends Activity {
     }
     private TextView himeBubble,himeName;
     private HimeVoice himeVoice;
+    private HybridVoice hybrid;
+    private HybridVoice hybrid(){if(hybrid==null)hybrid=new HybridVoice(this);return hybrid;}
     private HimeVoice voice(){if(himeVoice==null)himeVoice=new HimeVoice(this);return himeVoice;}
     private int guideStep=-1;
     private boolean guideSoundWarned;
@@ -459,6 +492,7 @@ public class MainActivity extends Activity {
     }
     private void stopHimeVoice(){
         if(himeVoice!=null)himeVoice.stop();
+        if(hybrid!=null)hybrid.stop();
 
     }
     private void sayHimeReaction(int step){
@@ -519,13 +553,20 @@ public class MainActivity extends Activity {
     private void updateSettings(){
         int order=orderChoice.getSelectedItemPosition(),from=Math.max(0,fromChoice.getSelectedItemPosition());
         rangeRow.setVisibility(order==3?View.GONE:View.VISIBLE);
-        fromLabel.setText(order==2?"Dari bab":"Pilih bab");
+        fromLabel.setText(jlpt?(order==2?"Dari kelompok":"Pilih kelompok"):(order==2?"Dari bab":"Pilih bab"));if(jlpt)toLabel.setText("Sampai kelompok");
         View right=(View)toChoice.getParent();right.setVisibility(order==2?View.VISIBLE:View.GONE);
         if(toChoice.getSelectedItemPosition()<from)toChoice.setSelection(from);
-        int total=candidates().size();int count=selectedCount(total);
+        ArrayList<String[]> pool=candidates();int total=pool.size();int count=selectedCount(total);
+        if(jlpt){
+            int both=0,partial=0;
+            for(String[] q:pool)if(!q[3].isEmpty()&&!q[4].isEmpty())both++;else if(!q[3].isEmpty()||!q[4].isEmpty())partial++;
+            availableLabel.setText(total+" soal · target "+count+" benar\nZeta lengkap "+both+" · sebagian "+partial+" · teks saja "+(total-both-partial));
+            return;
+        }
         availableLabel.setText(total+" kanji tersedia · target "+count+" benar"+(order==3?" (prioritas riwayat kesalahan)":""));
     }
     private int selectedCount(int total){int c=countChoice.getSelectedItemPosition();return c==3?total:Math.min(total,c==0?10:c==1?30:50);}
+    private String masteryKey(String[] q){return jlpt?q[0]+"|"+q[1]+"|"+q[2]:norm(q[0]);}
     private String key(String[] q){return "weak:"+q[0]+"|"+q[1];}
     private ArrayList<String[]> candidates(){
         int order=orderChoice.getSelectedItemPosition();
@@ -536,6 +577,7 @@ public class MainActivity extends Activity {
         return new ArrayList<>(unique.values());
     }
     private void showPage(int p){
+        if(jlpt&&p==0){stopHimeVoice();finish();return;}
         if(page==4&&p!=4){
             clearGuideTimer();
             stopHimeVoice();
@@ -678,7 +720,8 @@ public class MainActivity extends Activity {
         resultBubble.setText("Gapapa, coba lagi nanti!");
         resultHint.setText("");
         resultActions.setVisibility(View.VISIBLE);
-        voice().playSequence(new String[]{"hime/result_daijoubu.m4a","hime/results/result_fail.m4a"},null);
+        // The score-specific dialogue already plays on arrival; a tap only changes
+        // the pose and reveals navigation. Do not interrupt or replay that dialogue.
     }
     private void finishVoiceSession(){
         if(!voiceMode)return;
@@ -698,8 +741,20 @@ public class MainActivity extends Activity {
         resultHint.setText(passed?"":"Ketuk di mana saja untuk lanjut");
         resultActions.setVisibility(passed?View.VISIBLE:View.GONE);
         showPage(5);
-        if(passed)voice().playSequence(new String[]{"hime/result_jajan.m4a","hime/results/result_proud.m4a"},null);
-        else voice().playNamed("result_etto");
+        playResultDialogue(correct,total,passed);
+    }
+    private void playResultDialogue(int correct,int total,boolean passed){
+        int band=ZetaResults.band(correct,total);
+        String preference="zeta_result_last_"+band;
+        int previous=prefs.getInt(preference,-1);
+        int variation=ZetaResults.pickVariation(new Random(),previous);
+        prefs.edit().putInt(preference,variation).apply();
+        voice().playSequence(new String[]{ZetaResults.path(band,variation)},failed->{
+            if(!failed||page!=5||!foreground)return;
+            // Retain an offline V2.1 fallback only if the V2.2 clip cannot play.
+            if(passed)voice().playSequence(new String[]{"hime/result_jajan.m4a","hime/results/result_proud.m4a"},null);
+            else voice().playSequence(new String[]{"hime/result_etto.m4a","hime/result_daijoubu.m4a","hime/results/result_fail.m4a"},null);
+        });
     }
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
@@ -738,7 +793,7 @@ public class MainActivity extends Activity {
             if(done){finishVoiceSession();return;}
             attempted++;
             String[] current=deck.remove(i);
-            if(!lastCorrect&&!mastered.contains(norm(current[0]))){
+            if(!lastCorrect&&!mastered.contains(masteryKey(current))){
                 // Wrong items return after other questions; skipped/revealed items go to the end.
                 int position=repeatWrong&&wrong>=3&&!voiceRevealRequested?Math.min(3,deck.size()):deck.size();
                 deck.add(position,current);
@@ -832,8 +887,8 @@ public class MainActivity extends Activity {
         String[] q=deck.get(i);
         if(voiceMode&&voice&&handleVoiceCommand(values.get(0)))return;
         for(String v:values) {
-            if(norm(v).equals(norm(q[1]))||(voice&&norm(v).equals(norm(q[0])))){
-                if(voiceMode){if(mastered.add(norm(q[0])))score++;}else score++;
+            if(matchesReading(q,v)||(voice&&norm(v).equals(norm(q[0])))){
+                if(voiceMode){if(mastered.add(masteryKey(q)))score++;}else score++;
                 lastCorrect=true;
                 if(wrong==0)recordSuccess(q);
                 if(voiceMode){
@@ -1023,13 +1078,13 @@ public class MainActivity extends Activity {
         String[] q=deck.get(i);
         voiceWord.setTextColor(GREEN);
         voiceCorrection.setTextColor(WHITE);
-        voiceCorrection.setText(hiragana(q[1])+"\n"+q[2]);
+        voiceCorrection.setText(readingText(q)+"\n"+q[2]);
         voiceCorrection.setVisibility(View.VISIBLE);
     }
     void showVoiceCorrection(){
         String[] q=deck.get(i);
         voiceWord.setTextColor(voiceRevealRequested?0xff8dc7ff:RED);
-        voiceCorrection.setText((voiceRevealRequested?"Jawaban yang benar:":"Kesempatan habis. Jawaban yang benar:")+"\n"+q[1]+"\n"+romaji(q[1])+"\n"+q[2]);
+        voiceCorrection.setText((voiceRevealRequested?"Jawaban yang benar:":"Kesempatan habis. Jawaban yang benar:")+"\n"+readingText(q)+"\n"+(jlpt&&kind.equals("kanji")?"Contoh: ":"")+romaji(q[1])+"\n"+q[2]);
         voiceCorrection.setVisibility(View.VISIBLE);
         correctionShownAt=SystemClock.elapsedRealtime();
     }
@@ -1064,7 +1119,7 @@ public class MainActivity extends Activity {
         return out.toString();
     }
     void correctionComplete(boolean audioFailed){
-        if(audioFailed)voiceCorrection.append("\n(Audio Zeta tidak tersedia)");
+        if(audioFailed)voiceCorrection.append("\n(Audio tidak tersedia; periksa paket TTS Android.)");
         long elapsed=SystemClock.elapsedRealtime()-correctionShownAt;
         later(()->advance(),Math.max(audioFailed?1800:700,CORRECTION_VISIBLE_MS-elapsed));
     }
@@ -1072,22 +1127,20 @@ public class MainActivity extends Activity {
         if(!voiceMode||!foreground||done||!locked||lastCorrect||speaking)return;
         clearVoiceTask();cancel();releaseRecognizer();
         if(voiceCorrection.getVisibility()!=View.VISIBLE)showVoiceCorrection();
-        String asset=ZetaVocabulary.path(deck.get(i));
-        if(asset==null){correctionComplete(true);return;}
+        String[] current=deck.get(i);
+        String asset=jlpt?current[3]:ZetaVocabulary.path(current);
+        String meaning=jlpt?current[4]:ZetaVocabulary.meaningPath(current);
         speaking=true;
         final int token=++speechToken;
-        // The recognizer stays released until both prefixed correction clips finish
-        // and the existing correction visibility delay has elapsed.
-        speechTimeout=()->{
-            speechTimeout=null;
-            if(speaking&&token==speechToken){
-                stopHimeVoice();
-                finishCorrection(token,true);
-            }
-        };
-        h.postDelayed(speechTimeout,12000);
-        voice().playSequence(new String[]{"hime/reactions/reveal_01.m4a",asset},
-                failed->finishCorrection(token,failed));
+        HybridVoice.Part[] word=HybridVoice.word(current,asset,meaning);
+        ArrayList<HybridVoice.Part> clips=new ArrayList<>();
+        clips.add(HybridVoice.part("hime/reactions/reveal_01.m4a","正解は",HybridVoice.JA));
+        clips.add(word[0]);
+        if(jlpt&&kind.equals("kanji")){
+            for(String reading:current[5].split("、"))if(!reading.equals(current[1])&&!reading.isEmpty())clips.add(HybridVoice.say(reading,HybridVoice.JA));
+        }
+        clips.add(word[1]);
+        hybrid().play(clips.toArray(new HybridVoice.Part[0]),failed->finishCorrection(token,failed));
     }
     void finishCorrection(int token,boolean audioFailed){
         if(!voiceMode||!foreground||!speaking||token!=speechToken)return;
@@ -1129,6 +1182,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy(){
         foreground=false;clearGuideTimer();cancel();clearVoiceTask();releaseRecognizer();stopCorrection();stopHimeVoice();
+        if(hybrid!=null)hybrid.close();
         if(tones!=null)tones.release();
         super.onDestroy();
     }

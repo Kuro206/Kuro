@@ -31,12 +31,15 @@ public final class ManualActivity extends Activity {
     private static final String MARKER = "/*KURO_WORDS_JSON*/[]";
     private WebView web;
     private SharedPreferences prefs;
+    private HybridVoice hybrid;
+    private final java.util.HashMap<String,String[]> audioWords=new java.util.HashMap<>();
     private final HashSet<String> vocabularyKeys = new HashSet<>();
     private boolean loaded, resumed;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        hybrid=new HybridVoice(this);
         prefs = getSharedPreferences("progress", MODE_PRIVATE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         FrameLayout root = new FrameLayout(this);
@@ -119,6 +122,7 @@ public final class ManualActivity extends Activity {
                     word.put(fields[0]); word.put(fields[1]); word.put(fields[2]);
                     chapter.put(word);
                     vocabularyKeys.add(fields[0] + "|" + fields[1]);
+                    audioWords.put(fields[0]+"|"+fields[1],fields);
                 }
                 if (chapter.length() > 0) all.put(chapter);
             }
@@ -138,6 +142,15 @@ public final class ManualActivity extends Activity {
 
     // Only called by the bundled offline HTML. Validate against the real database.
     public final class LocalBridge {
+        @JavascriptInterface public void stopAudio(){runOnUiThread(()->hybrid.stop());}
+        @JavascriptInterface public void speakAnswer(String word,String reading,int request){
+            String[] q=audioWords.get(word+"|"+reading);
+            runOnUiThread(()->{
+                if(!resumed||q==null){runScript("nativeAudioDone("+request+")");return;}
+                HybridVoice.Part[] answer=HybridVoice.word(q,ZetaVocabulary.path(q),ZetaVocabulary.meaningPath(q));
+                hybrid.play(new HybridVoice.Part[]{HybridVoice.part("hime/reactions/reveal_01.m4a","正解は",HybridVoice.JA),answer[0],answer[1]},failed->{if(failed)hybrid.warn();runScript("nativeAudioDone("+request+")");});
+            });
+        }
         @JavascriptInterface public void close() { runOnUiThread(() -> finish()); }
         @JavascriptInterface public void recordOutcome(String kanji, String reading, boolean correct) {
             if (kanji == null || reading == null) return;
@@ -161,6 +174,7 @@ public final class ManualActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        hybrid.stop();
         runScript("nativePause()");
         if (web != null) web.onPause();
         super.onPause();
@@ -172,6 +186,7 @@ public final class ManualActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if(hybrid!=null)hybrid.close();
         if (web != null) {
             web.removeJavascriptInterface("KuroNative");
             web.stopLoading();

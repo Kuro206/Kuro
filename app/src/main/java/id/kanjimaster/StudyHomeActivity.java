@@ -22,10 +22,10 @@ public class StudyHomeActivity extends Activity {
         ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ic_kuro);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(82),dp(82));lp.gravity=Gravity.CENTER_HORIZONTAL;r.addView(logo,lp);
         TextView h=label("Kuro Study",32,WHITE,true);h.setGravity(Gravity.CENTER);r.addView(h);
         TextView sub=label("Pilih kategori belajar",15,MUTED,false);sub.setGravity(Gravity.CENTER);r.addView(sub);space(r,30);
-        card(r,"漢字","Kanji","50 bab · Latihan manual & suara",0xffa78bfa,()->startActivity(new Intent(this,MainActivity.class)));
+        card(r,"漢字","Kanji","Minna I & II · Kanji dan kosakata JLPT N5–N1",0xffa78bfa,()->startActivity(new Intent(this,JlptActivity.class)));
         card(r,"文法","Bunpou","Pola kalimat · Materi dan latihan JLPT",0xff60a5fa,()->course("bunpou"));
         card(r,"食品","SSW — Tokutei Ginou","Pengolahan makanan dan minuman",GREEN,()->course("ssw"));
-        space(r,18);TextView foot=label("V3.8 · Materi awal Bunpou & SSW",12,MUTED,false);foot.setGravity(Gravity.CENTER);r.addView(foot);
+        space(r,18);TextView foot=label("V3.9.2 Preview · Hybrid Voice",12,MUTED,false);foot.setGravity(Gravity.CENTER);r.addView(foot);
         setContentView(s);s.requestApplyInsets();
     }
     void course(String c){startActivity(new Intent(this,CourseActivity.class).putExtra("course",c));}
