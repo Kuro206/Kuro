@@ -11,7 +11,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.*;
 import android.speech.*;
-import android.speech.tts.*;
 import android.util.TypedValue;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
@@ -20,12 +19,12 @@ import java.util.*;
 import java.io.*;
 
 public class MainActivity extends Activity {
-    private static final int MANUAL_SPEECH=10, AUDIO_PERMISSION=11;
+    private static final int AUDIO_PERMISSION=11;
     private static final int WHITE=Color.WHITE, GREEN=0xff64e58b, RED=0xffff6262;
     final ArrayList<ArrayList<String[]>> chapters=new ArrayList<>();
     ArrayList<String[]> deck;
     int b,i,wrong,score;
-    boolean locked,done,ready,lastCorrect,voiceMode,foreground,waitingPermission;
+    boolean locked,done,lastCorrect,voiceMode,foreground,waitingPermission;
     boolean listening, speaking;
     boolean autoLanguageSwitch,voiceRevealRequested;
     int recognitionFailures, speechToken;
@@ -34,7 +33,9 @@ public class MainActivity extends Activity {
     private static final long CORRECT_VISIBLE_MS=3200;
     long correctionShownAt;
     EditText input;
-    Button mic,check,next,audio;
+    Button check,next;
+    ProgressBar manualProgress;
+    private static final int MANUAL_BG=0xff111820, MANUAL_SURFACE=0xff1b2631, MANUAL_BORDER=0xff354653, MANUAL_ACCENT=0xff8be0bc, MANUAL_MUTED=0xffb5c1cd;
     Spinner spinner;
     CheckBox shuffle,auto;
     FrameLayout container,voicePanel;
@@ -69,7 +70,6 @@ public class MainActivity extends Activity {
     final HashSet<String> mastered=new HashSet<>();
     ToneGenerator tones;
     ScrollView scroll;
-    TextToSpeech tts;
     SpeechRecognizer recognizer;
     final Handler h=new Handler(Looper.getMainLooper());
     Runnable pending, voiceTask, speechTimeout;
@@ -106,31 +106,102 @@ public class MainActivity extends Activity {
         });
         scroll=new ScrollView(this);
         container.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(MANUAL_BG);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(12),dp(8),dp(12),dp(24));
-        scroll.addView(root);
-        TextView title=new TextView(this);
-        title.setText("Kuro study"); title.setTextSize(24); root.addView(title);
+        root.setPadding(dp(20),dp(16),dp(20),dp(28));
+        root.setFocusableInTouchMode(true);
+        scroll.addView(root,new ScrollView.LayoutParams(-1,-2));
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        Button back=new Button(this);
+        back.setText("‹");back.setTextSize(28);back.setTextColor(WHITE);
+        back.setContentDescription("Kembali ke pilihan mode");
+        back.setBackground(bg(MANUAL_SURFACE,14,MANUAL_BORDER));back.setPadding(0,0,0,0);
+        header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        back.setOnClickListener(v->onBackPressed());
+        LinearLayout headings=new LinearLayout(this);
+        headings.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(14);
+        header.addView(headings,hp);
+        TextView brand=text(headings,"Kuro study",21,true);
+        TextView mode=text(headings,"Latihan manual",13,false);mode.setTextColor(MANUAL_MUTED);
+        space(root,22);
+
+        TextView chapterLabel=text(root,"Pilih bab",13,true);chapterLabel.setTextColor(MANUAL_MUTED);
+        space(root,7);
         spinner=new Spinner(this);
         ArrayList<String> labels=new ArrayList<>();
         for(int j=0;j<chapters.size();j++) labels.add("Bab "+(j+1));
-        spinner.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,labels));
-        root.addView(spinner);
+        ArrayAdapter<String> chapterAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,labels);
+        chapterAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(chapterAdapter);
+        spinner.setBackground(bg(MANUAL_SURFACE,14,MANUAL_BORDER));
+        spinner.setPadding(dp(12),0,dp(12),0);
+        LinearLayout chapterRow=new LinearLayout(this);chapterRow.setGravity(Gravity.CENTER_VERTICAL);
+        chapterRow.setBackground(bg(MANUAL_SURFACE,14,MANUAL_BORDER));
+        root.addView(chapterRow,new LinearLayout.LayoutParams(-1,dp(52)));
+        spinner.setBackgroundColor(Color.TRANSPARENT);
+        chapterRow.addView(spinner,new LinearLayout.LayoutParams(0,-1,1));
+        TextView arrow=new TextView(this);arrow.setText("⌄");arrow.setTextSize(23);arrow.setGravity(Gravity.CENTER);arrow.setTextColor(MANUAL_MUTED);
+        chapterRow.addView(arrow,new LinearLayout.LayoutParams(dp(42),-1));
+        arrow.setOnClickListener(v->spinner.performClick());
 
-        progress=new TextView(this); root.addView(progress);
-        word=new TextView(this); word.setTextSize(52); word.setGravity(Gravity.CENTER);
-        root.addView(word,new LinearLayout.LayoutParams(-1,dp(100)));
-        status=new TextView(this); root.addView(status);
-        answer=new TextView(this); answer.setTextSize(22); root.addView(answer);
-        mic=button(root,"Jawab dengan suara",v->listen());
-        input=new EditText(this); input.setHint("Ketik hiragana"); input.setSingleLine(true); root.addView(input);
-        check=button(root,"Cek jawaban",v->{if(input.length()>0) judge(Arrays.asList(input.getText().toString()),false);});
-        audio=button(root,"Dengarkan jawaban",v->{if(ready&&!done) tts.speak(deck.get(i)[1],TextToSpeech.QUEUE_FLUSH,null,"manual-answer");});
-        next=button(root,"Lewati",v->{if(locked||done) advance(); else {wrong=3;lastCorrect=false;reveal("Jawaban yang benar");}});
-        shuffle=new CheckBox(this); shuffle.setText("Acak soal"); root.addView(shuffle);
-        auto=new CheckBox(this); auto.setText("Lanjut bab otomatis"); auto.setChecked(true); root.addView(auto);
-        button(root,"Ulangi bab",v->start(b,false));
+        space(root,14);
+        progress=text(root,"",14,true);progress.setTextColor(MANUAL_ACCENT);
+        space(root,7);
+        manualProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        manualProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(MANUAL_ACCENT));
+        manualProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(MANUAL_BORDER));
+        root.addView(manualProgress,new LinearLayout.LayoutParams(-1,dp(7)));
+        space(root,18);
+
+        LinearLayout question=new LinearLayout(this);
+        question.setOrientation(LinearLayout.VERTICAL);question.setGravity(Gravity.CENTER_HORIZONTAL);
+        question.setPadding(dp(16),dp(18),dp(16),dp(16));
+        question.setBackground(bg(MANUAL_SURFACE,22,MANUAL_BORDER));
+        root.addView(question,new LinearLayout.LayoutParams(-1,-2));
+        TextView questionLabel=text(question,"Apa bacaan kanji ini?",14,false);
+        questionLabel.setTextColor(MANUAL_MUTED);questionLabel.setGravity(Gravity.CENTER);
+        word=new TextView(this);word.setTextColor(WHITE);word.setTextSize(64);word.setGravity(Gravity.CENTER);word.setMaxLines(2);
+        if(Build.VERSION.SDK_INT>=26)word.setAutoSizeTextTypeUniformWithConfiguration(26,64,2,TypedValue.COMPLEX_UNIT_SP);
+        question.addView(word,new LinearLayout.LayoutParams(-1,dp(108)));
+        status=text(question,"",14,true);status.setTextColor(MANUAL_MUTED);status.setGravity(Gravity.CENTER);
+        answer=text(question,"",20,true);answer.setTextColor(MANUAL_ACCENT);answer.setGravity(Gravity.CENTER);
+        answer.setPadding(0,dp(8),0,0);answer.setVisibility(View.GONE);
+        space(root,18);
+
+        text(root,"Jawaban kamu",15,true);
+        space(root,7);
+        input=new EditText(this);input.setHint("Ketik hiragana");input.setSingleLine(true);
+        input.setTextSize(19);input.setTextColor(WHITE);input.setHintTextColor(MANUAL_MUTED);
+        input.setPadding(dp(16),dp(9),dp(16),dp(9));
+        input.setBackground(bg(MANUAL_SURFACE,14,MANUAL_BORDER));
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        root.addView(input,new LinearLayout.LayoutParams(-1,dp(56)));
+        space(root,10);
+        check=manualButton(root,"Cek jawaban",true,v->submitManual());
+        input.setOnEditorActionListener((v,action,event)->{
+            if(action==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){submitManual();return true;}
+            return false;
+        });
+        space(root,8);
+        next=manualButton(root,"Lewati",false,v->{if(locked||done)advance();else{wrong=3;lastCorrect=false;reveal("Jawaban yang benar");}});
+        space(root,20);
+
+        TextView settings=text(root,"Pengaturan latihan",13,true);settings.setTextColor(MANUAL_MUTED);
+        LinearLayout options=new LinearLayout(this);options.setOrientation(LinearLayout.VERTICAL);
+        options.setPadding(dp(10),dp(5),dp(10),dp(5));
+        options.setBackground(bg(MANUAL_SURFACE,14,MANUAL_BORDER));
+        space(root,7);root.addView(options,new LinearLayout.LayoutParams(-1,-2));
+        shuffle=new CheckBox(this);shuffle.setText("Acak soal");styleManualOption(shuffle);options.addView(shuffle);
+        auto=new CheckBox(this);auto.setText("Lanjut bab otomatis");auto.setChecked(true);styleManualOption(auto);options.addView(auto);
+        space(root,10);
+        Button restart=manualButton(root,"Ulangi bab",false,v->start(b,false));
+        root.requestFocus();
 
         voicePanel=new FrameLayout(this); voicePanel.setBackgroundColor(0xff161616);
         voiceWord=new TextView(this); voiceWord.setGravity(Gravity.CENTER);
@@ -173,12 +244,6 @@ public class MainActivity extends Activity {
         setContentView(container);
         container.requestApplyInsets();
 
-        tts=new TextToSpeech(this,s->h.post(()->{if(s==TextToSpeech.SUCCESS&&tts!=null){ready=tts.setLanguage(Locale.JAPAN)>=0;}}));
-        tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-            @Override public void onStart(String id){}
-            @Override public void onDone(String id){h.post(()->finishCorrection(id,false));}
-            @Override public void onError(String id){h.post(()->finishCorrection(id,true));}
-        });
         b=Math.min(chapters.size()-1,Math.max(0,prefs.getInt("chapter",0)));
         spinner.setSelection(b);
         start(b,true);
@@ -190,6 +255,36 @@ public class MainActivity extends Activity {
         showPage(0);
     }
 
+    private void submitManual(){
+        if(page==1&&!voiceMode&&!done&&!locked&&input.length()>0)
+            judge(Arrays.asList(input.getText().toString()),false);
+    }
+    private Button manualButton(LinearLayout root,String label,boolean primary,View.OnClickListener action){
+        Button button=new Button(this);button.setText(label);button.setAllCaps(false);
+        button.setTextSize(16);button.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        android.content.res.ColorStateList textColors=new android.content.res.ColorStateList(
+            new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},
+            new int[]{0xff89949e,primary?0xff10271e:WHITE});
+        button.setTextColor(textColors);
+        android.graphics.drawable.StateListDrawable states=new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{-android.R.attr.state_enabled},bg(0xff29343e,14,0));
+        states.addState(new int[]{android.R.attr.state_pressed},bg(primary?0xff65c39c:0xff354653,14,0));
+        states.addState(new int[]{},bg(primary?MANUAL_ACCENT:MANUAL_SURFACE,14,primary?0:MANUAL_BORDER));
+        button.setBackground(states);button.setPadding(dp(12),0,dp(12),0);
+        root.addView(button,new LinearLayout.LayoutParams(-1,dp(52)));
+        button.setOnClickListener(action);return button;
+    }
+    private void styleManualOption(CheckBox option){
+        option.setTextColor(WHITE);option.setTextSize(15);option.setMinHeight(dp(48));
+        option.setButtonTintList(new android.content.res.ColorStateList(
+            new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},
+            new int[]{MANUAL_ACCENT,MANUAL_MUTED}));
+    }
+    private void updateManualProgress(){
+        if(voiceMode)return;
+        progress.setText((done?"Bab selesai":"Soal "+(i+1)+" / "+deck.size())+"    •    Benar: "+score);
+        manualProgress.setMax(deck.size());manualProgress.setProgress(done?deck.size():Math.min(deck.size(),i+(locked?1:0)));
+    }
     private TextView text(LinearLayout root,String s,int size,boolean bold) {
         TextView t=new TextView(this); t.setText(s); t.setTextSize(size);t.setTextColor(WHITE);
         if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD); root.addView(t);return t;
@@ -219,7 +314,7 @@ public class MainActivity extends Activity {
         TextView title=text(root,"Kuro study",32,true);title.setGravity(Gravity.CENTER);
         TextView sub=text(root,"Pilih mode belajarmu",15,false);sub.setTextColor(0xffbdbdbd);sub.setGravity(Gravity.CENTER);
         space(root,36);
-        modeCard(root,"Mode biasa","Belajar kanji dengan mengetik atau menjawab lewat suara.",()->openNormal());
+        modeCard(root,"Mode manual","Belajar kanji dengan mengetik jawaban.",()->openNormal());
         modeCard(root,"Mode suara otomatis","Fokus pada kanji. Jawab tanpa menyentuh layar.",()->openSettings());
     }
     private Spinner optionSpinner(LinearLayout root,List<String> labels){
@@ -281,6 +376,16 @@ public class MainActivity extends Activity {
     private int guideStep=-1;
     private boolean guideSoundWarned;
     private static final long DIALOG_MS=3500;
+    private long guideSlotMs(int step){return step==5?4000:DIALOG_MS;}
+    private long guideOffset(int count){
+        long total=0;for(int step=0;step<count;step++)total+=guideSlotMs(step);
+        return total;
+    }
+    private int guideStepAt(long elapsed){
+        int step=0;
+        while(step<himeLines.length-1&&elapsed>=guideOffset(step+1))step++;
+        return step;
+    }
     private final String[] himeLines={
         "Halo! Aku Kuro Hime!",
         "Jawab bacaan kanji dengan suara.",
@@ -332,7 +437,7 @@ public class MainActivity extends Activity {
         guideCountdown=text(root,"Dialog 1 / "+himeLines.length,13,false);
         guideCountdown.setGravity(Gravity.CENTER);
         guideProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        guideProgress.setMax((int)(DIALOG_MS*himeLines.length));
+        guideProgress.setMax((int)guideOffset(himeLines.length));
         guideProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffa0e0d7));
         guideProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff484848));
         root.addView(guideProgress,new LinearLayout.LayoutParams(-1,dp(8)));
@@ -354,12 +459,14 @@ public class MainActivity extends Activity {
     }
     private void stopHimeVoice(){
         if(himeVoice!=null)himeVoice.stop();
-        if(tts!=null){tts.stop();tts.setPitch(1.0f);tts.setSpeechRate(1.0f);}
+
     }
     private void sayHimeReaction(int step){
-        if(tts!=null)tts.stop();
-        if(voice().ready()){voice().play(step);return;}
-        if(!guideSoundWarned){guideSoundWarned=true;toast("Audio Kuro Hime belum tersedia.");}
+        voice().playTutorial(step,failed->{
+            if(failed&&!guideSoundWarned&&page==4){
+                guideSoundWarned=true;toast("Audio tutorial Zeta belum tersedia.");
+            }
+        });
     }
     private void displayGuideDialog(int step){
         if(step<0||step>=himeLines.length||step==guideStep)return;
@@ -372,7 +479,7 @@ public class MainActivity extends Activity {
         if(page!=2||voiceMode||waitingPermission)return;
         if(candidates().isEmpty()){toast("Tidak ada soal untuk pilihan ini.");return;}
         if(!SpeechRecognizer.isRecognitionAvailable(this)){toast("Pengenalan suara Android tidak tersedia.");return;}
-        guideRemaining=DIALOG_MS*himeLines.length;guideStarting=false;
+        guideRemaining=guideOffset(himeLines.length);guideStarting=false;
         guideStep=-1;guideSoundWarned=false;
         showPage(4);guidePanel.scrollTo(0,0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -382,7 +489,7 @@ public class MainActivity extends Activity {
         if(page!=4||!foreground||guideStarting)return;
         int next=guideStep+1;
         if(next>=himeLines.length){startFromGuide();return;}
-        guideRemaining=DIALOG_MS*(himeLines.length-next);
+        guideRemaining=guideOffset(himeLines.length)-guideOffset(next);
         resumeGuideTimer();
     }
     private void resumeGuideTimer(){
@@ -393,10 +500,10 @@ public class MainActivity extends Activity {
             @Override public void run(){
                 if(page!=4||!foreground||guideStarting)return;
                 guideRemaining=Math.max(0,guideDeadline-SystemClock.elapsedRealtime());
-                guideProgress.setProgress((int)(DIALOG_MS*himeLines.length-guideRemaining));
+                guideProgress.setProgress((int)(guideOffset(himeLines.length)-guideRemaining));
                 if(guideRemaining==0){guideTick=null;startFromGuide();}
                 else{
-                    int step=Math.min(himeLines.length-1,(int)((DIALOG_MS*himeLines.length-guideRemaining)/DIALOG_MS));
+                    int step=guideStepAt(guideOffset(himeLines.length)-guideRemaining);
                     displayGuideDialog(step);
                     h.postDelayed(this,100);
                 }
@@ -444,9 +551,10 @@ public class MainActivity extends Activity {
         voicePanel.setVisibility(p==3?View.VISIBLE:View.GONE);
     }
     private void openNormal(){
-        showPage(1);
-        if(locked&&lastCorrect)later(()->advance(),500);
-        else if(done&&auto.isChecked()&&b<chapters.size()-1)later(()->advance(),1200);
+        // V3.6: approved manual UI runs in a dedicated offline activity.
+        // Keep the legacy hidden widgets/state for the existing voice controller.
+        cancel();
+        startActivity(new Intent(this, ManualActivity.class));
     }
     private void openSettings(){
         cancel();
@@ -464,7 +572,10 @@ public class MainActivity extends Activity {
         deck=normalDeck;normalDeck=null;b=normalB;i=normalI;wrong=normalWrong;score=normalScore;
         locked=normalLocked;done=normalDone;lastCorrect=normalCorrect;render();
         status.setText(normalStatus);answer.setText(normalAnswer);input.setText(normalInput);
-        if(locked){mic.setEnabled(false);check.setEnabled(false);audio.setEnabled(!done);next.setText("Lanjut");}
+        if(locked){check.setEnabled(false);input.setEnabled(false);next.setText("Lanjut");}
+        answer.setVisibility(normalAnswer.isEmpty()?View.GONE:View.VISIBLE);
+        status.setTextColor(locked?(lastCorrect?MANUAL_ACCENT:RED):wrong>0?RED:MANUAL_MUTED);
+        updateManualProgress();
         spinner.setSelection(b);
     }
     private void recordMistake(String[] q){
@@ -515,7 +626,7 @@ public class MainActivity extends Activity {
         resultPanel.setOrientation(LinearLayout.VERTICAL);
         resultPanel.setGravity(Gravity.CENTER_HORIZONTAL);
         resultPanel.setPadding(dp(16),dp(14),dp(16),dp(12));
-        resultPanel.setBackgroundColor(0xff161616);
+        resultPanel.setBackgroundColor(0xff000000);
         container.addView(resultPanel,new FrameLayout.LayoutParams(-1,-1));
         resultPanel.setVisibility(View.GONE);
         resultPanel.setOnClickListener(v->encourageAfterFail());
@@ -528,7 +639,7 @@ public class MainActivity extends Activity {
         resultPanel.addView(resultArt,new LinearLayout.LayoutParams(-1,0,1));
         resultArt.setOnClickListener(v->encourageAfterFail());
         resultBubble=text(resultPanel,"",16,true);
-        resultBubble.setTextColor(0xff242424);resultBubble.setGravity(Gravity.CENTER);
+        resultBubble.setVisibility(View.GONE);resultBubble.setGravity(Gravity.CENTER);
         resultBubble.setPadding(dp(16),dp(10),dp(16),dp(10));
         resultBubble.setMaxWidth(dp(280));resultBubble.setBackground(bg(0xfffafafa,15,0));
         resultBubble.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
@@ -567,15 +678,15 @@ public class MainActivity extends Activity {
         resultBubble.setText("Gapapa, coba lagi nanti!");
         resultHint.setText("");
         resultActions.setVisibility(View.VISIBLE);
-        voice().playNamed("result_daijoubu");
+        voice().playSequence(new String[]{"hime/result_daijoubu.m4a","hime/results/result_fail.m4a"},null);
     }
     private void finishVoiceSession(){
         if(!voiceMode)return;
         int correct=score,total=initialCount;
         String remaining=lifeLabel();
-        boolean passed=total>0&&(long)correct*100>=75L*total;
+        boolean passed=total>0&&(long)correct*100>=80L*total;
         String points=total==0?"0":new java.text.DecimalFormat("0.##",new java.text.DecimalFormatSymbols(new Locale("id","ID"))).format(100.0*correct/total);
-        String detail="Jawaban benar: "+correct+"/"+total+"   •   Nyawa: "+remaining+"/3\nLulus minimal 75%";
+        String detail="Jawaban benar: "+correct+"/"+total+"   •   Nyawa: "+remaining+"/3\nLulus minimal 80%";
         exitVoiceMode();
         resultNeedsEncouragement=!passed;
         resultStatus.setText(passed?"LULUS":"TIDAK LULUS");
@@ -587,7 +698,8 @@ public class MainActivity extends Activity {
         resultHint.setText(passed?"":"Ketuk di mana saja untuk lanjut");
         resultActions.setVisibility(passed?View.VISIBLE:View.GONE);
         showPage(5);
-        voice().playNamed(passed?"result_jajan":"result_etto");
+        if(passed)voice().playSequence(new String[]{"hime/result_jajan.m4a","hime/results/result_proud.m4a"},null);
+        else voice().playNamed("result_etto");
     }
     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
@@ -611,13 +723,14 @@ public class MainActivity extends Activity {
     void render(){
         save();
         if(voiceMode)updateVoiceHud();
-        if(!voiceMode)progress.setText("Bab "+(b+1)+" • "+(done?"Selesai":(i+1)+" / "+deck.size())+" • Benar: "+score);
+        updateManualProgress();
         String text=done?"終了":deck.get(i)[0];
         word.setText(text); voiceWord.setText(text); voiceWord.setTextColor(WHITE);
         status.setText(done?"Nilai: "+(100*score/deck.size())+"%":"Sisa kesempatan: "+(3-wrong));
-        answer.setText("");input.setText("");
+        status.setTextColor(MANUAL_MUTED);
+        answer.setText("");answer.setVisibility(View.GONE);input.setText("");input.setEnabled(!done);
         voiceCorrection.setText("");voiceCorrection.setVisibility(View.GONE);correctionShownAt=0;voiceRevealRequested=false;
-        mic.setEnabled(!done);check.setEnabled(!done);audio.setEnabled(false);next.setText(done?"Bab berikutnya":"Lewati");
+        check.setEnabled(!done);next.setText(done?"Bab berikutnya":"Lewati");
     }
     void advance(){
         cancel();clearVoiceTask();
@@ -702,10 +815,8 @@ public class MainActivity extends Activity {
         lastCorrect=false;voiceRevealRequested=true;
         reveal("Jawaban dibuka (-0,5 nyawa)");
         showVoiceCorrection();
-        if(lives==0){
-            attempted++;done=true;
-            later(()->finishVoiceSession(),1100);
-        }else later(()->speakCorrection(),150);
+        // Even the last half-heart must play the revealed answer before finishing.
+        later(()->speakCorrection(),150);
     }
     void skipVoiceQuestion(){
         if(!voiceMode||!foreground||done||locked)return;
@@ -745,22 +856,21 @@ public class MainActivity extends Activity {
             reveal("Kesempatan habis");
             if(voiceMode){
                 showVoiceCorrection();
-                if(lives==0){
-                    attempted++;done=true;
-                    clearVoiceTask();releaseRecognizer();
-                    later(()->finishVoiceSession(),1100);
-                }else later(()->speakCorrection(),350);
+                // advance() ends the session at zero lives after local correction playback.
+                later(()->speakCorrection(),350);
             }
         } else {
-            status.setText("Terdeteksi: "+values.get(0)+" • Sisa kesempatan: "+(3-wrong));
+            status.setText((voiceMode?"Terdeteksi: "+values.get(0):"Belum tepat")+" • Sisa kesempatan: "+(3-wrong));
+            if(!voiceMode)status.setTextColor(RED);
             if(voiceMode){voiceWord.setTextColor(RED);scheduleListen(1400);}
         }
         input.setText("");
     }
     void reveal(String s){
         locked=true;status.setText(s);String[] q=deck.get(i);
-        answer.setText(hiragana(q[1])+" — "+q[2]);mic.setEnabled(false);check.setEnabled(false);
-        audio.setEnabled(true);next.setText("Lanjut");
+        answer.setText(hiragana(q[1])+" — "+q[2]);answer.setVisibility(View.VISIBLE);
+        status.setTextColor(lastCorrect?MANUAL_ACCENT:RED);
+        check.setEnabled(false);input.setEnabled(false);next.setText("Lanjut");updateManualProgress();
     }
 
     Intent recognitionIntent(){
@@ -783,16 +893,6 @@ public class MainActivity extends Activity {
         }
         return x;
     }
-    void listen(){
-        if(done||locked||voiceMode||page!=1)return;
-        try{startActivityForResult(recognitionIntent(),MANUAL_SPEECH);}
-        catch(Exception e){status.setText("Pengenalan suara tidak tersedia. Gunakan teks.");}
-    }
-    @Override protected void onActivityResult(int req,int result,Intent data){
-        super.onActivityResult(req,result,data);
-        if(req==MANUAL_SPEECH&&result==RESULT_OK&&data!=null&&!voiceMode&&page==1)judge(data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS),true);
-    }
-
     void requestVoiceMode(){
         if(voiceMode||waitingPermission||page!=2)return;
         if(candidates().isEmpty()){toast("Tidak ada soal untuk pilihan ini.");return;}
@@ -820,7 +920,6 @@ public class MainActivity extends Activity {
         autoLanguageSwitch=Build.VERSION.SDK_INT>=34;
         deck=new ArrayList<>(pool);initialCount=count;i=score=wrong=attempted=firstTryScore=skipped=revealed=0;lives=MAX_LIVES*2;
         locked=done=lastCorrect=false;repeatWrong=repeatChoice.isChecked();firstSeen.clear();mastered.clear();
-        if(tts!=null)tts.stop();
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
         input.clearFocus();
         showPage(3);render();
@@ -965,7 +1064,7 @@ public class MainActivity extends Activity {
         return out.toString();
     }
     void correctionComplete(boolean audioFailed){
-        if(audioFailed)voiceCorrection.append("\n(Suara Jepang tidak tersedia)");
+        if(audioFailed)voiceCorrection.append("\n(Audio Zeta tidak tersedia)");
         long elapsed=SystemClock.elapsedRealtime()-correctionShownAt;
         later(()->advance(),Math.max(audioFailed?1800:700,CORRECTION_VISIBLE_MS-elapsed));
     }
@@ -973,19 +1072,25 @@ public class MainActivity extends Activity {
         if(!voiceMode||!foreground||done||!locked||lastCorrect||speaking)return;
         clearVoiceTask();cancel();releaseRecognizer();
         if(voiceCorrection.getVisibility()!=View.VISIBLE)showVoiceCorrection();
-        String reading=deck.get(i)[1];
-        if(!ready||tts==null){correctionComplete(true);return;}
+        String asset=ZetaVocabulary.path(deck.get(i));
+        if(asset==null){correctionComplete(true);return;}
         speaking=true;
-        String id="auto-"+(++speechToken);
-        int result=tts.speak(reading,TextToSpeech.QUEUE_FLUSH,null,id);
-        if(result==TextToSpeech.ERROR){
-            finishCorrection(id,true);return;
-        }
-        speechTimeout=()->{speechTimeout=null;if(speaking){tts.stop();finishCorrection(id,true);}};
+        final int token=++speechToken;
+        // The recognizer stays released until both prefixed correction clips finish
+        // and the existing correction visibility delay has elapsed.
+        speechTimeout=()->{
+            speechTimeout=null;
+            if(speaking&&token==speechToken){
+                stopHimeVoice();
+                finishCorrection(token,true);
+            }
+        };
         h.postDelayed(speechTimeout,12000);
+        voice().playSequence(new String[]{"hime/reactions/reveal_01.m4a",asset},
+                failed->finishCorrection(token,failed));
     }
-    void finishCorrection(String id,boolean audioFailed){
-        if(!voiceMode||!foreground||!speaking||!id.equals("auto-"+speechToken))return;
+    void finishCorrection(int token,boolean audioFailed){
+        if(!voiceMode||!foreground||!speaking||token!=speechToken)return;
         speaking=false;
         if(speechTimeout!=null){h.removeCallbacks(speechTimeout);speechTimeout=null;}
         correctionComplete(audioFailed);
@@ -993,7 +1098,7 @@ public class MainActivity extends Activity {
     void stopCorrection(){
         speaking=false;speechToken++;
         if(speechTimeout!=null){h.removeCallbacks(speechTimeout);speechTimeout=null;}
-        if(tts!=null)tts.stop();
+        stopHimeVoice();
     }
     @Override protected void onResume(){
         super.onResume();foreground=true;
@@ -1003,7 +1108,10 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){
         foreground=false;
         if(page==4){
-            if(guideTick!=null)guideRemaining=Math.max(0,guideDeadline-SystemClock.elapsedRealtime());
+            if(guideTick!=null){
+                guideRemaining=guideOffset(himeLines.length)-guideOffset(Math.max(0,guideStep));
+                guideStep=-1;
+            }
             clearGuideTimer();
             stopHimeVoice();
         }
@@ -1015,13 +1123,12 @@ public class MainActivity extends Activity {
         if(voiceMode){exitVoiceMode();return;}
         if(page==5){if(resultNeedsEncouragement)encourageAfterFail();else showPage(2);return;}
         if(page==4){showPage(2);return;}
-        if(page==1){cancel();if(locked&&lastCorrect)advanceNormalBeforeSwitch();if(tts!=null)tts.stop();showPage(0);return;}
+        if(page==1){cancel();if(locked&&lastCorrect)advanceNormalBeforeSwitch();showPage(0);return;}
         if(page==2){showPage(0);return;}
         super.onBackPressed();
     }
     @Override protected void onDestroy(){
         foreground=false;clearGuideTimer();cancel();clearVoiceTask();releaseRecognizer();stopCorrection();stopHimeVoice();
-        if(tts!=null)tts.shutdown();
         if(tones!=null)tones.release();
         super.onDestroy();
     }

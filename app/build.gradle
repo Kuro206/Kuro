@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
 android { namespace 'id.kanjimaster'; compileSdk 35
- defaultConfig { applicationId 'id.kanjimaster'; minSdk 23; targetSdk 35; versionCode 15; versionName '3.3' }
+ androidResources { noCompress += ['m4a'] }
+ defaultConfig { applicationId 'id.kanjimaster'; minSdk 23; targetSdk 35; versionCode 19; versionName '3.7' }
 }

@@ -1,0 +1,17 @@
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+
+# Private backup, credentials, and local build deliverables
+backup_assets/
+master/
+.env
+.env.*
+*.apk
+*.aab
+*.zip
+*.sha256

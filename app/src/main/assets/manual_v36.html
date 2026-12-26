@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<meta name="theme-color" content="#111820">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none';">
+<title>Kuro Study V3.6 · Manual</title>
+<style>
+:root{color-scheme:dark;--bg:#111820;--card:#1b2631;--border:#354653;--mint:#8be0bc;--muted:#b5c1cd;--red:#ff7585;--amber:#f1c778}
+*{box-sizing:border-box}body{margin:0;background:#0c1117;color:#fff;font-family:system-ui,sans-serif}main{max-width:440px;margin:auto;min-height:100dvh;background:var(--bg);padding:16px 20px 24px}section[hidden],[hidden]{display:none!important}header{display:flex;align-items:center;gap:12px;margin-bottom:22px}h1{font-size:21px;margin:0;font-weight:750;letter-spacing:-.3px}h2{font-size:23px;margin:0 0 12px}p{margin:0}.sub,.small{font-size:13px;color:var(--muted)}.back{width:44px;height:44px;min-height:44px;padding:0;font-size:28px;line-height:1;flex:none}.version{margin-left:auto;font-size:12px;color:var(--muted)}label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}button,select,input[type=text]{border:1px solid var(--border);background:var(--card);color:#fff;border-radius:14px;font:inherit;min-height:52px}button{cursor:pointer;touch-action:manipulation}button:disabled{cursor:default;opacity:.45}select,input[type=text]{width:100%;padding:12px 16px}select{margin-bottom:20px}.action{width:100%;font-weight:700}.primary{background:var(--mint);color:#10271e;border:none}.options{border:1px solid var(--border);background:var(--card);border-radius:16px;padding:4px 14px;margin-bottom:22px}.options label{display:flex;align-items:center;gap:12px;min-height:52px;margin:0;font-weight:400;font-size:15px}.options label+label{border-top:1px solid var(--border)}.options input{accent-color:var(--mint);width:20px;height:20px;margin:0}.foot{font-size:12px;color:var(--muted);text-align:center;margin-top:16px;line-height:1.6}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.setupIntro{margin:8px 0 24px;color:var(--muted);line-height:1.6;font-size:14px}.rules{color:var(--muted);font-size:13px;line-height:1.7;margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:14px}.rules strong{color:#fff}
+#practice header{margin-bottom:16px}.hud{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.health{display:flex;gap:4px;align-items:center}.heart{width:27px;height:27px;display:block}.lifeText{font-size:12px;color:var(--muted);margin-left:4px;font-variant-numeric:tabular-nums}.progress{font-size:14px;font-weight:650;color:var(--mint);white-space:nowrap;font-variant-numeric:tabular-nums}.track{height:7px;background:var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px}.track span{display:block;height:100%;background:var(--mint);transition:width .2s}.question{border:1px solid var(--border);background:var(--card);border-radius:22px;padding:17px 16px 15px;text-align:center;margin-bottom:15px;transition:border-color .15s}.question[data-state=correct]{border-color:var(--mint)}.question[data-state=wrong]{border-color:var(--red)}.question[data-state=reveal]{border-color:var(--amber)}.question>p{color:var(--muted);font-size:14px}.word{min-height:100px;display:grid;place-items:center;font-size:clamp(34px,12vw,62px);line-height:1.2;font-weight:650;overflow-wrap:anywhere}.status{font-size:13px!important;font-weight:650;min-height:20px;line-height:1.4}.question[data-state=correct] .status{color:var(--mint)}.question[data-state=wrong] .status{color:var(--red)}.question[data-state=reveal] .status{color:var(--amber)}.answer{font-size:16px;font-weight:650;color:var(--mint);line-height:1.45;min-height:0;margin-top:4px}.answer:empty{margin-top:0}input[type=text]{height:54px;font-size:19px;border-color:#568c79;outline:none;caret-color:var(--mint)}input[type=text]:focus{border-color:var(--mint);box-shadow:0 0 0 2px #8be0bc23}input::placeholder{color:var(--muted);font-size:15px}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.utility{display:flex;justify-content:center;align-items:center;gap:10px;min-height:58px;padding:8px 10px;text-align:left;font-weight:700}.utility svg{flex:none;width:23px;height:23px}.utility small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:1px}.utility.reveal svg{color:var(--amber)}.utility.skip svg{color:var(--muted)}.helper{font-size:12px;color:var(--muted);text-align:center;line-height:1.45;margin-top:12px}.resultCard{background:var(--card);border:1px solid var(--border);border-radius:22px;text-align:center;padding:24px 18px;margin-bottom:16px}.resultCard h2{margin-top:5px}.bigScore{font-size:58px;font-weight:750;color:var(--mint);font-variant-numeric:tabular-nums;letter-spacing:-3px;line-height:1.2}.bigScore.fail{color:var(--red)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:20px 0 0}.stats div{background:var(--bg);border-radius:12px;padding:12px 4px}.stats b{display:block;font-size:21px;margin-bottom:4px}.stats span{font-size:12px;color:var(--muted)}.resultActions{display:grid;gap:10px}
+@media(max-height:620px){main{padding:10px 16px 12px}#practice header{margin-bottom:9px}.back{height:38px;width:38px;min-height:38px}.hud{margin-bottom:5px}.track{margin-bottom:8px;height:5px}.question{padding:9px 12px;margin-bottom:8px;border-radius:16px}.word{min-height:67px;font-size:clamp(32px,10vw,48px)}.question>p{font-size:12px}.status{min-height:17px;font-size:12px!important}.answer{font-size:14px}.buttons{margin-top:8px;gap:8px}.utility{min-height:48px;padding:5px}.helper{margin-top:7px;font-size:11px}#practice label{margin-bottom:5px}input[type=text]{height:46px;min-height:46px}}
+@media(max-height:420px){#practice header{margin-bottom:5px}#practice header .sub{font-size:11px}.word{min-height:46px;font-size:36px}.question{padding:6px 10px}.helper{display:none}.utility{min-height:44px}.heart{width:23px;height:23px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body><main>
+<section id="setup">
+<header><button class="back" id="homeBack" type="button" aria-label="Kembali ke menu utama">‹</button><div><h1>Kuro Study</h1><p class="sub">Latihan manual</p></div><span class="version">V3.6</span></header>
+<h2>Mulai latihan</h2><p class="setupIntro">Pilih bab dan atur sesi sebelum mulai.</p>
+<label for="chapter">Pilih bab</label><select id="chapter"></select>
+<label>Pengaturan latihan</label><div class="options">
+<label><input type="checkbox" id="shuffle"> Acak soal</label>
+<label><input type="checkbox" id="auto" checked> Lanjut bab otomatis</label>
+</div>
+<button class="action primary" id="start">Mulai latihan</button>
+<div class="rules"><strong>3 nyawa · Lulus minimal 80%</strong><br>Jawaban benar langsung lanjut. Tekan Enter hanya untuk konfirmasi jawaban salah. Reveal menggunakan ½ nyawa; Skip melewati soal.</div>
+<p class="foot"><span id="datasetInfo"></span></p>
+</section>
+<section id="practice" hidden>
+<header><button class="back" id="back" type="button" aria-label="Kembali ke pengaturan">‹</button><div><h1>Kuro Study</h1><p class="sub" id="chapterLabel"></p></div></header>
+<div class="hud"><div class="health" id="hearts" role="img" aria-label="3 dari 3 nyawa"></div><p class="progress" id="progress"></p></div>
+<div class="track" role="progressbar" aria-label="Progres bab" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="bar"></span></div>
+<div class="question" id="question" data-state="idle"><p>Apa bacaan kanji ini?</p><div class="word" lang="ja" id="word"></div><p class="status" id="status" aria-live="polite"> </p><div class="answer" id="answer" aria-live="polite"></div></div>
+<form id="form" novalidate><label for="input">Jawaban kamu</label><input id="input" type="text" lang="ja" placeholder="Ketik romaji atau hiragana" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" inputmode="text" aria-describedby="help"></form>
+<div class="buttons">
+<button class="utility reveal" id="reveal" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Reveal<small>−½ nyawa</small></span></button>
+<button class="utility skip" id="skip" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 5 11 7-11 7zM19 5v14"/></svg><span id="skipLabel">Skip<small>Lewati soal</small></span></button>
+</div><p class="helper" id="help">Benar otomatis lanjut · Enter untuk konfirmasi salah</p>
+</section>
+<section id="result" hidden>
+<header><button class="back" type="button" id="resultBack" aria-label="Kembali">‹</button><div><h1>Kuro Study</h1><p class="sub" id="resultChapter"></p></div></header>
+<div class="resultCard"><p class="sub" id="resultReason"></p><h2 id="resultTitle"></h2><div class="bigScore" id="resultScore"></div><p class="sub" id="resultDetail"></p><div class="stats"><div><b id="correctCount"></b><span>Benar</span></div><div><b id="skipCount"></b><span>Skip</span></div><div><b id="revealCount"></b><span>Reveal</span></div></div></div>
+<div class="resultActions"><button id="nextChapter" class="action primary" type="button" hidden>Bab berikutnya</button><button id="retry" class="action" type="button">Ulangi bab</button><button id="settings" class="action" type="button">Pengaturan latihan</button></div>
+</section>
+</main><script>
+const data=/*KURO_WORDS_JSON*/[];
+
+const $=id=>document.getElementById(id);
+const input=$('input'), form=$('form');
+const kana='あいうえおかきくけこがぎぐげござじずぜぞさしすせそたちつてとだぢづでどなにぬねのはひふへほばびぶべぼぱぴぷぺぽまみむめもやゆよらりるれろわをん';
+const latin='a i u e o ka ki ku ke ko ga gi gu ge go za ji zu ze zo sa shi su se so ta chi tsu te to da ji zu de do na ni nu ne no ha hi fu he ho ba bi bu be bo pa pi pu pe po ma mi mu me mo ya yu yo ra ri ru re ro wa o n'.split(' ');
+const map=Object.fromEntries(Array.from(kana,(c,i)=>[c,latin[i]]));
+function norm(s){return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[\s。、！？,.!?]/g,'')}
+function romanize(s,style='hepburn'){
+ let out='',geminate=false;s=norm(s);
+ for(let i=0;i<s.length;i++){let c=s[i],v=map[c]||c;if(c==='っ'){geminate=true;continue}
+ if(c==='ー'){out+=(out.match(/[aiueo](?!.*[aiueo])/)||[''])[0];continue}
+ if(i+1<s.length&&'ゃゅょ'.includes(s[i+1])&&v.endsWith('i')){let y={'ゃ':'a','ゅ':'u','ょ':'o'}[s[++i]];v=v==='shi'?'sh'+y:v==='chi'?'ch'+y:v==='ji'?'j'+y:v.slice(0,-1)+'y'+y}
+ if(style==='kunrei'){v=v.replace(/^sh([auo])$/,'sy$1').replace(/^ch([auo])$/,'ty$1').replace(/^j([auo])$/,'zy$1');v=({shi:'si',chi:'ti',tsu:'tu',fu:'hu',ji:'zi'})[v]||v}
+ if(geminate){out+=v.startsWith('ch')?'t':v[0];geminate=false}out+=v;
+ if(c==='ん'&&i+1<s.length&&'あいうえおやゆよ'.includes(s[i+1]))out+="'";
+ }return out;
+}
+function isCorrect(value,reading){const v=norm(value);if(!v)return false;const r=norm(reading);if(v===r)return true;const candidates=[romanize(r),romanize(r,'kunrei')];return candidates.some(x=>v===x||v===x.replace(/'/g,'')||v===x.replace(/n(?=[bmp])/g,'m')||v===x.replace(/ou|oo/g,'ō').replace(/uu/g,'ū').replace(/aa/g,'ā').replace(/ee/g,'ē'))}
+let chapter=0,deck=[],idx=0,lives=6,correct=0,skips=0,reveals=0,locked=false,active=false,composing=false,timer=null,settings={shuffle:false,auto:true},stableText='',resultPassed=false;
+const heartPath='M12 21s-9-5.6-9-12.2C3 5.5 5.2 3.5 8 3.5c1.8 0 3.2.9 4 2.2.8-1.3 2.2-2.2 4-2.2 2.8 0 5 2 5 5.3C21 15.4 12 21 12 21Z';
+function hud(){
+ const lifeLabel=(lives/2).toLocaleString('id-ID');$('hearts').setAttribute('aria-label',lifeLabel+' dari 3 nyawa');
+ $('hearts').innerHTML=[0,1,2].map(n=>{let fill=Math.max(0,Math.min(2,lives-n*2));return '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="half'+n+'"><rect x="0" y="0" width="'+(fill*12)+'" height="24"/></clipPath></defs><path d="'+heartPath+'" fill="#2f3b47" stroke="#65717c" stroke-width="1.3"/><path d="'+heartPath+'" fill="#ff7585" clip-path="url(#half'+n+')" stroke="#ff7585" stroke-width="1.3"/></svg>'}).join('')+'<span class="lifeText">'+lifeLabel+'/3</span>';
+ $('chapterLabel').textContent='Mode Manual · Bab '+(chapter+1);
+ $('progress').textContent='Soal '+Math.min(idx+1,deck.length)+' / '+deck.length;
+ const p=Math.round(100*Math.min(idx+(locked?1:0),deck.length)/deck.length);
+ $('bar').style.width=p+'%';$('bar').parentElement.setAttribute('aria-valuenow',p);
+}
+function screen(id){for(const n of ['setup','practice','result'])$(n).hidden=n!==id}
+let pendingAction=null,deadline=0,remaining=0,paused=false,wrongThisQuestion=false;
+function cancel(){clearTimeout(timer);timer=null;pendingAction=null;remaining=0}
+function schedule(action,delay){cancel();pendingAction=action;remaining=delay;if(!paused)armTimer()}
+function armTimer(){if(!pendingAction)return;deadline=Date.now()+remaining;timer=setTimeout(()=>{const action=pendingAction;timer=null;pendingAction=null;remaining=0;if(action)action()},remaining)}
+function nativePause(){if(paused)return;paused=true;if(timer!==null){remaining=Math.max(0,deadline-Date.now());clearTimeout(timer);timer=null}}
+function nativeResume(){if(!paused)return;paused=false;if(pendingAction)armTimer()}
+function recordOutcome(good){try{if(window.KuroNative&&deck[idx])window.KuroNative.recordOutcome(deck[idx][0],deck[idx][1],good)}catch(e){}}
+function rememberSettings(){try{localStorage.setItem('kuro_manual_v36',JSON.stringify({chapter:+$('chapter').value,shuffle:$('shuffle').checked,auto:$('auto').checked}))}catch(e){}}
+function restoreSettings(){try{const s=JSON.parse(localStorage.getItem('kuro_manual_v36')||'null');if(s){$('chapter').value=Math.max(0,Math.min(data.length-1,s.chapter||0));$('shuffle').checked=!!s.shuffle;$('auto').checked=s.auto!==false}}catch(e){}}
+function nativeBack(){if(!$('setup').hidden){if(window.KuroNative&&typeof window.KuroNative.close==='function')window.KuroNative.close();else location.href='kuro://home';return}if(!$('practice').hidden){if(confirm('Kembali ke pengaturan? Progres sesi ini akan hilang.'))setup();else focusInput();return}setup()}
+function status(message,state='idle'){ $('status').textContent=message;$('question').dataset.state=state }
+function focusInput(){try{input.focus({preventScroll:true})}catch{input.focus()}}
+function startChapter(n,notice=''){
+ cancel();chapter=n;$('chapter').value=n;deck=[...data[n]];
+ if(settings.shuffle)for(let j=deck.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[deck[j],deck[k]]=[deck[k],deck[j]]}
+ idx=correct=skips=reveals=0;lives=6;active=true;rememberSettings();screen('practice');render(notice);focusInput();
+}
+function render(notice=''){
+ locked=false;composing=false;wrongThisQuestion=false;stableText='';input.value='';$('word').textContent=deck[idx][0];$('answer').textContent='';
+ status(notice||'Ketik jawaban','idle');$('reveal').disabled=false;$('skip').disabled=false;$('skipLabel').innerHTML='Skip<small>Lewati soal</small>';hud();focusInput();
+}
+function showAnswer(){let q=deck[idx];$('answer').textContent=q[1]+' · '+romanize(q[1])+' · '+q[2]}
+function lock(){locked=true;stableText=input.value;$('reveal').disabled=true;hud()}
+function accept(){if(!active||paused||locked||composing||!isCorrect(input.value,deck[idx][1]))return false;correct++;if(!wrongThisQuestion)recordOutcome(true);lock();$('skip').disabled=true;status('Benar!','correct');showAnswer();schedule(advance,800);return true}
+function submitWrong(){if(!active||paused||locked||composing)return;if(accept())return;if(!norm(input.value))return;input.value='';stableText='';wrongThisQuestion=true;recordOutcome(false);lives=Math.max(0,lives-2);hud();if(!lives){lock();$('skip').disabled=true;status('Nyawa habis','wrong');showAnswer();schedule(()=>finish(true),1400)}else{status('Belum tepat · −1 nyawa','wrong');focusInput()}}
+function reveal(){if(!active||paused||locked||composing)return;reveals++;lives=Math.max(0,lives-1);input.value='';lock();status(lives?'Jawaban dibuka · −½ nyawa':'Jawaban dibuka · nyawa habis','reveal');showAnswer();if(!lives){$('skip').disabled=true;schedule(()=>finish(true),2200)}else{$('skipLabel').innerHTML='Lanjut<small>Soal berikutnya</small>';schedule(advance,2500)}focusInput()}
+function skip(){if(!active||paused||composing||$('skip').disabled)return;if(locked){advance();return}skips++;advance()}
+function advance(){if(!active)return;cancel();if(lives<=0){finish(true);return}idx++;if(idx>=deck.length){let passed=correct*100>=deck.length*80;if(passed&&settings.auto&&chapter<data.length-1){startChapter(chapter+1,'Bab '+(chapter+1)+' lulus!');return}finish(false);return}render()}
+function finish(exhausted){if(!active)return;cancel();active=false;locked=true;input.blur();resultPassed=!exhausted&&correct*100>=deck.length*80;let percent=Math.floor(correct*100/deck.length);
+ $('resultChapter').textContent='Hasil · Bab '+(chapter+1);$('resultReason').textContent=exhausted?'Nyawa habis':resultPassed?'Latihan selesai':'Nilai di bawah 80%';$('resultTitle').textContent=resultPassed?'Bab lulus!':'Belum lulus';$('resultScore').textContent=percent+'%';$('resultScore').classList.toggle('fail',!resultPassed);$('resultDetail').textContent=correct+' dari '+deck.length+' soal benar · Sisa nyawa '+(lives/2).toLocaleString('id-ID');$('correctCount').textContent=correct;$('skipCount').textContent=skips;$('revealCount').textContent=reveals;$('nextChapter').hidden=!resultPassed||chapter===data.length-1;screen('result')}
+function setup(){cancel();active=false;locked=false;composing=false;input.blur();screen('setup')}
+data.forEach((_,i)=>$('chapter').add(new Option('Bab '+(i+1)+(i<25?' · Minna no Nihongo I':' · Minna no Nihongo II'),i)));
+$('datasetInfo').textContent=data.length+' bab · '+data.reduce((sum,ch)=>sum+ch.length,0)+' contoh soal';restoreSettings();
+for(const id of ['chapter','shuffle','auto'])$(id).addEventListener('change',rememberSettings);
+$('start').onclick=()=>{settings={shuffle:$('shuffle').checked,auto:$('auto').checked};startChapter(+$('chapter').value)};
+$('homeBack').onclick=nativeBack;$('back').onclick=nativeBack;
+$('resultBack').onclick=$('settings').onclick=setup;
+$('retry').onclick=()=>startChapter(chapter);
+$('nextChapter').onclick=()=>{if(resultPassed&&chapter<data.length-1)startChapter(chapter+1)};
+for(const id of ['reveal','skip'])$(id).addEventListener('pointerdown',e=>{if(e.cancelable)e.preventDefault()});
+$('reveal').onclick=reveal;$('skip').onclick=skip;
+input.addEventListener('compositionstart',()=>composing=true);
+input.addEventListener('compositionend',()=>{composing=false;if(locked){input.value=stableText;return}accept()});
+input.addEventListener('input',e=>{if(locked){input.value=stableText;return}if(!composing&&!e.isComposing){if($('question').dataset.state==='wrong')status('Ketik jawaban');accept()}});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.isComposing||composing||e.keyCode===229)return;e.preventDefault();if(!e.repeat)submitWrong()}});
+form.addEventListener('submit',e=>{e.preventDefault();submitWrong()});
+</script></body></html>

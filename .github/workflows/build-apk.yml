@@ -1,8 +1,8 @@
-name: Build Kuro study APK
+name: Build Kuro Study APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, kuro-hime-2.5]
+    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,11 +22,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Verify sources and Zeta assets
+        run: |
+          node tests/manual_logic.cjs
+          python3 tests/verify_zeta.py
       - run: gradle --no-daemon --stacktrace assembleDebug
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk 'Kuro study.apk'
+      - name: Verify APK version and runtime assets
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > apk-badging.txt
+          grep -q "versionCode='19'" apk-badging.txt
+          grep -q "versionName='3.7'" apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          python3 - <<'PYAPK'
+          import zipfile,json,hashlib
+          manifest=json.load(open("voicepack_audit/manifest.json"))
+          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as z:
+              assert z.testzip() is None
+              audio={n for n in z.namelist() if n.startswith("assets/hime/") and n.endswith(".m4a")}
+              expected={"assets/"+c["path"] for c in manifest["clips"]}
+              assert audio==expected and len(audio)==283
+              for c in manifest["clips"]:
+                  n="assets/"+c["path"]
+                  assert hashlib.sha256(z.read(n)).hexdigest()==c["sha256"],n
+                  assert z.getinfo(n).compress_type==zipfile.ZIP_STORED,n
+              assert "assets/manual_v36.html" in z.namelist()
+              assert "assets/words.txt" in z.namelist()
+              assert not any(n.startswith(("assets/backup_assets/","assets/master/","assets/scripts/","assets/voicepack_audit/")) for n in z.namelist())
+          print("PASS: 283 Zeta audio entries, SHA-256, no compression and no backup/masters.")
+          PYAPK
+          cp "$APK" Kuro_Study_v3.7_Zeta_debug.apk
+          sha256sum Kuro_Study_v3.7_Zeta_debug.apk > Kuro_Study_v3.7_Zeta_debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Kuro study
-          path: Kuro study.apk
+          name: Kuro_Study_v3.7_Zeta_debug
+          path: |
+            Kuro_Study_v3.7_Zeta_debug.apk
+            Kuro_Study_v3.7_Zeta_debug.apk.sha256
+            apk-badging.txt
           if-no-files-found: error

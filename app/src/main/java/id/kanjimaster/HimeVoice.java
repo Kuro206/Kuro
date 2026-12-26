@@ -1,45 +1,82 @@
 package id.kanjimaster;
+
 import android.app.Activity;
 import android.content.res.AssetFileDescriptor;
-import android.media.MediaPlayer;
 import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.widget.Toast;
-import java.io.*;
+import java.io.IOException;
+import java.util.Locale;
 
+/** Single-player local Zeta playback. Cancellation invalidates all stale callbacks. */
 final class HimeVoice {
-    static final String[] NAMES={"etto","ohh","uhh","scream","onegai"};
-    final Activity a;
-    MediaPlayer player;
-    HimeVoice(Activity a){this.a=a;}
-    String path(String name){return "hime/"+name+".m4a";}
-    boolean ready(){
-        for(String n:NAMES){
-            try(AssetFileDescriptor fd=a.getAssets().openFd(path(n))){
-                if(fd.getLength()<64)return false;
-            }catch(IOException e){return false;}
-        }
-        return true;
-    }
-    void stop(){
-        MediaPlayer old=player;player=null;
+    interface Completion { void finished(boolean failed); }
+    private final Activity a;
+    private MediaPlayer player;
+    private long generation;
+
+    HimeVoice(Activity a) { this.a=a; }
+    private String path(String name) { return "hime/"+name+".m4a"; }
+
+    private void releasePlayer() {
+        MediaPlayer old=player;
+        player=null;
         if(old!=null)try{old.release();}catch(Exception ignored){}
     }
-    void play(int step){
-        stop();
-        int idx=step==0?0:step==2?1:step==4?2:step==6?3:step==7?4:-1;
-        if(idx<0)return;
-        playNamed(NAMES[idx]);
+    void stop() {
+        generation++;
+        releasePlayer();
     }
-    void playNamed(String name){
+    void playNamed(String name) {
+        playSequence(new String[]{path(name)},failed->{
+            if(failed)Toast.makeText(a,"Klip suara Zeta tidak tersedia",Toast.LENGTH_SHORT).show();
+        });
+    }
+    void playTutorial(int step,Completion completion) {
+        if(step<0||step>=8){if(completion!=null)completion.finished(true);return;}
+        playSequence(new String[]{String.format(Locale.ROOT,"hime/tutorial/guide_%02d.m4a",step+1)},completion);
+    }
+    void playSequence(String[] paths,Completion completion) {
         stop();
-        try(AssetFileDescriptor fd=a.getAssets().openFd(path(name))){
-            MediaPlayer p=new MediaPlayer();player=p;
-            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+        if(paths==null||paths.length==0){if(completion!=null)completion.finished(true);return;}
+        playAt(paths.clone(),0,generation,completion);
+    }
+    private void finish(long token,boolean failed,Completion completion) {
+        if(token!=generation)return;
+        stop();
+        if(completion!=null)completion.finished(failed);
+    }
+    private void playAt(String[] paths,int index,long token,Completion completion) {
+        if(token!=generation)return;
+        if(index>=paths.length){finish(token,false,completion);return;}
+        String asset=paths[index];
+        if(asset==null||!asset.startsWith("hime/")||!asset.endsWith(".m4a")){
+            finish(token,true,completion);return;
+        }
+        try(AssetFileDescriptor fd=a.getAssets().openFd(asset)) {
+            if(fd.getLength()<64)throw new IOException("Empty voice clip");
+            MediaPlayer p=new MediaPlayer();
+            player=p;
+            p.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             p.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
-            p.setOnPreparedListener(m->{if(player==m)m.start();});
-            p.setOnCompletionListener(m->{if(player==m)stop();});
-            p.setOnErrorListener((m,w,x)->{if(player==m)stop();return true;});
+            p.setOnPreparedListener(m->{
+                if(token!=generation||player!=m)return;
+                try{m.start();}catch(RuntimeException e){finish(token,true,completion);}
+            });
+            p.setOnCompletionListener(m->{
+                if(token!=generation||player!=m)return;
+                releasePlayer();
+                playAt(paths,index+1,token,completion);
+            });
+            p.setOnErrorListener((m,w,x)->{
+                if(token==generation&&player==m)finish(token,true,completion);
+                return true;
+            });
             p.prepareAsync();
-        }catch(Exception e){stop();Toast.makeText(a,"Klip suara tidak tersedia",Toast.LENGTH_SHORT).show();}
+        } catch(IOException|RuntimeException e) {
+            finish(token,true,completion);
+        }
     }
 }
