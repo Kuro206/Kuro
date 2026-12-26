@@ -2,7 +2,7 @@ name: Build Kuro Study APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta, kuro-study-v3.8-learning, kuro-study-v3.8.1-zeta-indo, kuro-study-v3.9-phase9-zeta]
+    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta, kuro-study-v3.8-learning, kuro-study-v3.8.1-zeta-indo, kuro-study-v3.9-phase9-zeta, kuro-study-v3.9.2-hybrid]
 jobs:
   build:
     runs-on: ubuntu-latest
