@@ -60,12 +60,12 @@ public final class JlptActivity extends Activity {
         text(root,title,28,WHITE,true);if(!subtitle.isEmpty())text(root,subtitle,14,MUTED,false);gap(15);
     }
     private TextView text(LinearLayout dst,String value,int size,int color,boolean bold){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(dp(3),1);
+        TextView t=new TextView(this);t.setText(RubyText.render(value,RubySettings.enabled(this)));t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(dp(3),1);
         if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);dst.addView(t,new LinearLayout.LayoutParams(-1,-2));return t;
     }
     private void gap(int n){root.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
     private Button button(String label,Runnable run){
-        Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(WHITE);b.setMinHeight(dp(48));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setBackground(shape(PANEL));
+        Button b=new Button(this);b.setText(RubyText.render(label,RubySettings.enabled(this)));b.setAllCaps(false);b.setTextSize(15);b.setTextColor(WHITE);b.setMinHeight(dp(48));b.setPadding(dp(12),dp(10),dp(12),dp(10));b.setBackground(shape(PANEL));
         LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.bottomMargin=dp(10);root.addView(b,l);b.setOnClickListener(v->run.run());return b;
     }
     private void card(String title,String detail,Runnable run){

@@ -7,6 +7,7 @@
     <application android:label="Kuro study" android:icon="@drawable/ic_kuro" android:roundIcon="@drawable/ic_kuro" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="true" android:enableOnBackInvokedCallback="false">
         <activity android:name=".ManualActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".JlptActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <activity android:name=".BunpouActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".CourseActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden"/>
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".StudyHomeActivity" android:exported="true">

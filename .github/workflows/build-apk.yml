@@ -2,7 +2,7 @@ name: Build Kuro Study APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta, kuro-study-v3.8-learning, kuro-study-v3.8.1-zeta-indo, kuro-study-v3.9-phase9-zeta, kuro-study-v3.9.2-hybrid]
+    branches: [main, kuro-hime-2.5, kuro-study-v3.7-zeta, kuro-study-v3.8-learning, kuro-study-v3.8.1-zeta-indo, kuro-study-v3.9-phase9-zeta, kuro-study-v4.0-bunpou]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,14 +31,15 @@ jobs:
           java -cp /tmp/zeta-routing id.kanjimaster.ZetaRoutingTest
           python3 tests/verify_courses.py
           python3 tests/verify_hybrid.py
+          python3 tests/verify_bunpou_v40.py
       - run: gradle --no-daemon --stacktrace assembleDebug
       - name: Verify APK version and runtime assets
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > apk-badging.txt
-          grep -q "versionCode='24'" apk-badging.txt
-          grep -q "versionName='3.9.2-preview'" apk-badging.txt
+          grep -q "versionCode='25'" apk-badging.txt
+          grep -q "versionName='4.0-bunpou-preview'" apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
           python3 - <<'PYAPK'
           import zipfile,json,hashlib
@@ -70,13 +71,13 @@ jobs:
               assert not any(n.startswith(("assets/backup_assets/","assets/master/","assets/scripts/","assets/voicepack_audit/")) for n in z.namelist())
           print("PASS: 548 Zeta audio entries, Phase 9 course datasets, SHA-256, no compression and no backup/masters.")
           PYAPK
-          cp "$APK" Kuro_Study_v3.9.2_Hybrid_debug.apk
-          sha256sum Kuro_Study_v3.9.2_Hybrid_debug.apk > Kuro_Study_v3.9.2_Hybrid_debug.apk.sha256
+          cp "$APK" Kuro_Study_v4.0_Bunpou_debug.apk
+          sha256sum Kuro_Study_v4.0_Bunpou_debug.apk > Kuro_Study_v4.0_Bunpou_debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Kuro_Study_v3.9.2_Hybrid_debug
+          name: Kuro_Study_v4.0_Bunpou_debug
           path: |
-            Kuro_Study_v3.9.2_Hybrid_debug.apk
-            Kuro_Study_v3.9.2_Hybrid_debug.apk.sha256
+            Kuro_Study_v4.0_Bunpou_debug.apk
+            Kuro_Study_v4.0_Bunpou_debug.apk.sha256
             apk-badging.txt
           if-no-files-found: error

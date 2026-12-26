@@ -25,10 +25,10 @@ public class StudyHomeActivity extends Activity {
         card(r,"漢字","Kanji","Minna I & II · Kanji dan kosakata JLPT N5–N1",0xffa78bfa,()->startActivity(new Intent(this,JlptActivity.class)));
         card(r,"文法","Bunpou","Pola kalimat · Materi dan latihan JLPT",0xff60a5fa,()->course("bunpou"));
         card(r,"食品","SSW — Tokutei Ginou","Pengolahan makanan dan minuman",GREEN,()->course("ssw"));
-        space(r,18);TextView foot=label("V3.9.2 Preview · Hybrid Voice",12,MUTED,false);foot.setGravity(Gravity.CENTER);r.addView(foot);
+        space(r,18);TextView foot=label("V4.0 Preview · Bunpou",12,MUTED,false);foot.setGravity(Gravity.CENTER);r.addView(foot);
         setContentView(s);s.requestApplyInsets();
     }
-    void course(String c){startActivity(new Intent(this,CourseActivity.class).putExtra("course",c));}
+    void course(String c){startActivity(new Intent(this,"bunpou".equals(c)?BunpouActivity.class:CourseActivity.class).putExtra("course",c));}
     TextView label(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextColor(color);v.setTextSize(size);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
     void space(LinearLayout r,int n){r.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
     void card(LinearLayout r,String icon,String title,String desc,int accent,Runnable click){
