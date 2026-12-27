@@ -49,24 +49,61 @@ public class BunpouActivity extends Activity {
     int complete(int ch){int n=0;for(int i=0;i<ids(ch).length();i++)if(prefs.contains(topicKey(ch,i)))n++;return n;}
     void home(){page("home","Bunpou 文法","Pilih jalur pembelajaran");for(String p:new String[]{"Minna no Nihongo I","Minna no Nihongo II","JLPT N5","JLPT N4","JLPT N3","JLPT N2","JLPT N1"})card(p,p.startsWith("Minna")?"25 bab":"Unit pembelajaran",()->{path=p;units=paths.optJSONArray(p);menu();});
         check("Tampilkan furigana di atas kanji",furigana,v->{furigana=v;RubySettings.set(this,v);});String[] languages={"Indonesia","Bilingual","Jepang"};choose("Bahasa materi",languages,lang.equals("ja")?2:lang.equals("both")?1:0,i->{lang=new String[]{"id","both","ja"}[i];prefs.edit().putString("language",lang).apply();});}
-    void menu(){page("menu",path,path.startsWith("Minna")?"Pemetaan bab pendamping · sedang divalidasi":"Unit pembelajaran internal");card("Belajar terpandu","Teori, rumus, contoh dan latihan per bab",()->settings(false,()->chapters(false)));card("Ujian Bunpou","Satu, beberapa atau semua bab/unit",()->{exam=true;selected.clear();selected.add(0);scope=0;examSettings();});card("Ringkasan materi","Baca kembali pola dan contoh",()->chapters(true));card("Progres dan riwayat","Penguasaan materi dan riwayat nilai",this::history);}
+    void menu(){page("menu",path,path.startsWith("Minna")?"Pemetaan bab pendamping · sedang divalidasi":"Unit pembelajaran internal");card("Belajar terpandu","Bab berurutan: teori → rumus → contoh → latihan",()->{exam=false;settings(false,()->chapters(false));});card("Ujian Bunpou","Satu, beberapa atau semua bab/unit",()->{exam=true;selected.clear();selected.add(0);scope=0;examSettings();});card("Ringkasan materi","Baca kembali pola dan contoh",()->chapters(true));card("Progres dan riwayat","Penguasaan materi dan riwayat nilai",this::history);}
     void settings(boolean test,Runnable next){page("settings",test?"Pengaturan ujian":"Pengaturan belajar",path);options();button("Lanjut",next);}
     void options(){String[] ds={"Easy","Normal","Hard","Mixed"};choose("Kesulitan",ds,Arrays.asList(ds).indexOf(difficulty),i->{difficulty=ds[i];prefs.edit().putString("difficulty",difficulty).apply();});choose("Mode",new String[]{"Manual","Otomatis (suara)"},spoken?1:0,i->{spoken=i==1;prefs.edit().putBoolean("spoken",spoken).apply();});check("Furigana",furigana,v->{furigana=v;RubySettings.set(this,v);});}
-    void chapters(boolean read){exam=false;page(read?"readlist":"chapters",path,read?"Ringkasan materi":"Belajar terpandu · "+difficulty);for(int i=0;i<units.length();i++){final int ch=i;card(name(i),ids(i).length()+" materi · "+complete(i)+" selesai",()->{chapter=ch;topic=0;if(read)summary();else chapterMenu();});}}
-    void chapterMenu(){exam=false;page("chapter",name(chapter),path+" · "+complete(chapter)+"/"+ids(chapter).length()+" selesai");
-        card("Lanjutkan belajar","Lanjut dari posisi terakhir",()->{if(restore(key()+":guided"))return;topic=Math.min(ids(chapter).length()-1,prefs.getInt(key()+":next",0));stage=0;lesson();});
-        button("Pilih materi",this::materialPicker);button("Ringkasan Bunpou",this::summary);button("Latihan keseluruhan bab",()->{selected.clear();selected.add(chapter);exam=true;scope=0;examSettings();});}
+    int firstUnfinishedTopic(int ch){for(int i=0;i<ids(ch).length();i++)if(!prefs.contains(topicKey(ch,i)))return i;return ids(ch).length();}
+    int firstUnfinishedChapter(){for(int i=0;i<units.length();i++)if(firstUnfinishedTopic(i)<ids(i).length())return i;return units.length();}
+    void chapters(boolean read){
+        exam=false;page(read?"readlist":"chapters",path,read?"Ringkasan materi":"Belajar terpandu · "+difficulty);
+        if(!read){
+            int next=firstUnfinishedChapter();
+            if(next<units.length())button("Lanjut belajar · "+name(next),()->{chapter=next;resumeChapter();});
+            else text("Seluruh bab/unit telah dipelajari.",16,GREEN,true);
+            text("Urutan bab",17,MUTED,true);
+        }
+        for(int i=0;i<units.length();i++){
+            final int ch=i;card(name(i),ids(i).length()+" materi · "+complete(i)+" selesai",()->{chapter=ch;topic=0;if(read)summary();else chapterMenu();});
+        }
+    }
+    void resetGuided(){exam=false;stage=0;index=0;queue.clear();answers.clear();marks.clear();}
+    void resumeChapter(){
+        exam=false;int ch=chapter;
+        if(restore(key()+":guided"))return;
+        chapter=ch;resetGuided();topic=firstUnfinishedTopic(chapter);
+        if(topic>=ids(chapter).length()){chapterDone();return;}lesson();
+    }
+    void chapterMenu(){
+        exam=false;page("chapter",name(chapter),path+" · "+complete(chapter)+"/"+ids(chapter).length()+" selesai");
+        card("Mulai / lanjut belajar","Teori, rumus, contoh, latihan dan pembahasan dalam urutan materi",this::resumeChapter);
+        button("Ulangi bab dari awal",()->{resetGuided();topic=0;lesson();});
+        button("Ringkasan Bunpou",this::summary);
+    }
     void materialPicker(){page("picker",name(chapter),"Pilih materi secara bebas");for(int i=0;i<ids(chapter).length();i++){final int n=i;card(title(source.get(ids(chapter).optString(i))),prefs.contains(topicKey(chapter,i))?"Selesai":"Belum selesai",()->{topic=n;stage=0;queue.clear();lesson();});}}
     void summary(){page("summary",name(chapter),"Ringkasan pola dan contoh");for(int i=0;i<ids(chapter).length();i++){JSONObject t=source.get(ids(chapter).optString(i));text(title(t),20,GREEN,true);text(field(t,"theory"),16,WHITE,false);text(field(t,"example"),18,WHITE,false);gap(18);}button("Kembali",this::chapterMenu);}
     void speak(String label,String s,boolean auto,Runnable after){ArrayList<HybridVoice.Part> a=new ArrayList<>();HybridVoice.mixed(a,s,HybridVoice.ID);int token=pageToken;Runnable play=()->voice.play(a.toArray(new HybridVoice.Part[0]),bad->{if(bad)voice.warn();if(token==pageToken&&after!=null)after.run();});button(label,play);if(auto&&spoken)play.run();}
-    void lesson(){exam=false;queue.clear();answers.clear();marks.clear();index=0;save(key()+":guided");JSONObject t=material();String[] theory=field(t,"theory").split("(?i)\\n\\s*\\n(?=Rumus:|接続：)",2);
-        page("lesson",title(t),name(chapter)+" · Materi "+(topic+1)+"/"+ids(chapter).length()+" · Tahap "+(stage+1)+"/6");String content;
-        if(stage==0){text("Pengenalan",20,GREEN,true);content=theory[0];}
-        else if(stage==1){text("Rumus kalimat",20,GREEN,true);content=theory.length>1?theory[1]:field(t,"theory");}
-        else {text("Contoh dan pembahasan",20,GREEN,true);content=field(t,"example");}
+    String lessonField(JSONObject t,String k){return localized(t.optString(k+"_id"),t.optString(k+"_ja"));}
+    String localized(String id,String ja){return lang.equals("ja")&&!ja.isEmpty()?ja:lang.equals("both")&&!ja.isEmpty()&&!ja.equals(id)?id+"\n\n"+ja:id;}
+    String lessonTheory(JSONObject t,boolean formula){
+        String[] id=t.optString("theory_id").split("(?i)\\n\\s*\\n(?=Rumus:)",2);
+        String[] ja=t.optString("theory_ja").split("\\n\\s*\\n(?=接続[：:])",2);
+        // Several original units describe the construction inside their prose rather than a separate formula.
+        return localized(formula?(id.length>1?id[1]:id[0]):id[0],formula?(ja.length>1?ja[1]:ja[0]):ja[0]);
+    }
+    void lesson(){
+        exam=false;queue.clear();answers.clear();marks.clear();index=0;
+        if(stage<0||stage>2)stage=0;
+        save(key()+":guided");JSONObject t=material();
+        page("lesson","Belajar terpandu",name(chapter)+" · Materi "+(topic+1)+"/"+ids(chapter).length()+" · Tahap "+(stage+1)+"/6");
+        text(title(t),23,WHITE,true);String content;
+        if(stage==0){text("Teori dan penggunaan",20,GREEN,true);content=lessonTheory(t,false);}
+        else if(stage==1){text("Rumus / pola kalimat",20,GREEN,true);content=lessonTheory(t,true);}
+        else{text("Contoh kalimat dan arti",20,GREEN,true);content=lessonField(t,"example");}
         text(content,19,WHITE,false);speak("Dengarkan materi",content,true,null);
-        button(stage==2?"Mulai latihan terbimbing":"Lanjut",()->{if(stage<2){stage++;lesson();}else startPractice(true);});button("Pilih materi lain",this::materialPicker);}
-    void startPractice(boolean guided){stage=guided?3:4;exam=false;queue.clear();answers.clear();marks.clear();index=0;JSONObject t=material();JSONArray qs=t.optJSONArray("questions");if(guided){for(int i=0;i<qs.length();i++)queue.add(new Q(qs.optJSONObject(i),t,chapter,"Easy"));}else addMaterial(queue,t,chapter,difficulty);if(queue.isEmpty()){topicDone();return;}Collections.shuffle(queue,rng);ask();}
+        String label=stage==0?"Lanjut ke rumus":stage==1?"Lanjut ke contoh":"Mulai latihan materi ini";
+        button(label,()->{if(stage<2){stage++;lesson();}else startPractice(true);});
+    }
+    void startPractice(boolean guided){stage=guided?3:4;exam=false;queue.clear();answers.clear();marks.clear();index=0;JSONObject t=material();JSONArray qs=t.optJSONArray("questions");if(guided){for(int i=0;i<qs.length();i++)queue.add(new Q(qs.optJSONObject(i),t,chapter,"Easy"));}else if(difficulty.equals("Mixed")){for(int i=0;i<qs.length();i++){JSONObject q=qs.optJSONObject(i);String kind=q.optString("kind");queue.add(new Q(q,t,chapter,kind.equals("cloze")?"Normal":kind.equals("id_to_jp")?"Hard":"Easy"));}}else addMaterial(queue,t,chapter,difficulty);if(queue.isEmpty()){topicDone();return;}Collections.shuffle(queue,rng);ask();}
     void addMaterial(ArrayList<Q> dest,JSONObject t,int ch,String diff){JSONArray qa=t.optJSONArray("questions");for(int i=0;i<qa.length();i++){JSONObject q=qa.optJSONObject(i);String kind=q.optString("kind");if(diff.equals("Easy")||diff.equals("Mixed"))dest.add(new Q(q,t,ch,"Easy"));if((diff.equals("Normal")||diff.equals("Mixed"))&&kind.equals("cloze"))dest.add(new Q(q,t,ch,"Normal"));if((diff.equals("Hard")||diff.equals("Mixed"))&&kind.equals("id_to_jp"))dest.add(new Q(q,t,ch,"Hard"));}}
     void examSettings(){page("examsettings","Ujian Bunpou",path);String[] scopes={"Satu bab/unit","Rentang bab/unit","Pilih beberapa bab/unit","Semua bab/unit"};choose("Cakupan ujian",scopes,scope,i->{if(scope!=i){scope=i;selectionPanel();}});selectionPanel();options();choose("Urutan soal",new String[]{"Acak antar bab","Berurutan per bab"},randomOrder?0:1,i->randomOrder=i==0);int[] counts={10,20,30,50,100,-1};int pos=2;for(int i=0;i<counts.length;i++)if(counts[i]==limit)pos=i;choose("Jumlah soal",new String[]{"10","20","30","50","100","Seluruh bank soal"},pos,i->limit=counts[i]);check("Prioritaskan materi yang sering salah",prioritize,v->prioritize=v);button("Lanjutkan ujian tersimpan",()->{if(!restore(path+":exam"))Toast.makeText(this,"Tidak ada ujian tersimpan",Toast.LENGTH_SHORT).show();});button("Mulai ujian",this::startExam);}
     LinearLayout selection;
@@ -86,7 +123,7 @@ public class BunpouActivity extends Activity {
     String norm(String s){return java.text.Normalizer.normalize(RubyText.plain(s),java.text.Normalizer.Form.NFKC).replaceAll("[\\s\\p{Punct}、。！？]+","").toLowerCase(Locale.ROOT);}
     String kana(String s){return RubyText.plain(s.replaceAll("\\{([^|{}]+)\\|([^{}]+)\\}","$2").replaceAll("[\\p{IsHan}々]+[（(]([\\p{IsHiragana}\\p{IsKatakana}ー・]+)[）)]","$1"));}
     boolean matches(Q q,String value){String answer=expected(q),n=norm(value);if(n.isEmpty())return false;return n.equals(norm(answer))||n.equals(norm(kana(answer)))||n.equals(norm(q.q.optJSONArray("options_ja").optString(q.q.optInt("answer"))));}
-    void ask(){if(index>=queue.size()){if(exam)result(true);else if(stage==3)startPractice(false);else topicDone();return;}locked=false;entry=null;choiceOrder.clear();save(exam?path+":exam":key()+":guided");Q q=queue.get(index);page("question",exam?"Ujian Bunpou":stage==3?"Latihan terbimbing":"Latihan mandiri",name(q.ch)+" · "+q.type+" · Soal "+(index+1)+"/"+queue.size());ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(queue.size());p.setProgress(index);p.setProgressTintList(ColorStateList.valueOf(GREEN));root.addView(p,new LinearLayout.LayoutParams(-1,dp(7)));gap(16);text(prompt(q),21,WHITE,true);gap(14);
+    void ask(){if(index>=queue.size()){if(exam)result(true);else if(stage==3)startPractice(false);else topicDone();return;}locked=false;entry=null;choiceOrder.clear();save(exam?path+":exam":key()+":guided");Q q=queue.get(index);page("question",exam?"Ujian Bunpou":stage==3?"Belajar terpandu · Latihan dengan petunjuk":"Belajar terpandu · Latihan mandiri",name(q.ch)+" · "+q.type+" · Soal "+(index+1)+"/"+queue.size());ProgressBar p=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);p.setMax(queue.size());p.setProgress(index);p.setProgressTintList(ColorStateList.valueOf(GREEN));root.addView(p,new LinearLayout.LayoutParams(-1,dp(7)));gap(16);text(prompt(q),21,WHITE,true);gap(14);
         StringBuilder audio=new StringBuilder(prompt(q)); if(q.type.equals("Easy")){for(int i=0;i<q.q.optJSONArray("options_id").length();i++)choiceOrder.add(i);Collections.shuffle(choiceOrder,rng);for(int i=0;i<choiceOrder.size();i++){int opt=choiceOrder.get(i);String s=option(q,opt);button((i+1)+". "+s,()->submit(s,opt==q.q.optInt("answer")));audio.append("\nPilihan ").append(i+1).append(". ").append(s);}}
         else{entry=new EditText(this);entry.setTextColor(WHITE);entry.setHintTextColor(MUTED);entry.setHint("Ketik jawaban Jepang");entry.setSingleLine(false);root.addView(entry,new LinearLayout.LayoutParams(-1,-2));button("Kirim jawaban",()->{String v=entry.getText().toString();if(!v.trim().isEmpty())submit(v,matches(q,v));});}
         if(!exam&&stage==3)button("Petunjuk",()->new AlertDialog.Builder(this).setMessage(RubyText.plain(field(q.t,"theory"))).setPositiveButton("Tutup",null).show());
@@ -97,8 +134,37 @@ public class BunpouActivity extends Activity {
     void submit(String answer,boolean ok){if(locked)return;locked=true;voice.stop();stopMic();Q q=queue.get(index);answers.add(answer);marks.add(ok);if(!ok)prefs.edit().putInt("miss:"+q.id,prefs.getInt("miss:"+q.id,0)+1).apply();index++;save(exam?path+":exam":key()+":guided");if(exam){ask();return;}page("feedback",ok?"Benar!":"Belum tepat",name(q.ch));text("Jawaban: "+expected(q),21,ok?GREEN:RED,true);text(field(q.q,"explanation"),17,WHITE,false);
         if(q.type.equals("Hard")&&!ok){text("Jika kalimatmu benar dengan variasi yang berbeda, bandingkan dengan contoh. Pemeriksaan otomatis masih terbatas.",14,MUTED,false);}
         Runnable next=this::ask;button("Lanjut",next);speak("Dengarkan pembahasan",expected(q)+"\n"+field(q.q,"explanation"),true,spoken?next:null);}
-    void topicDone(){int correct=0;for(boolean b:marks)if(b)correct++;int score=marks.isEmpty()?0:100*correct/marks.size();prefs.edit().putInt(topicKey(chapter,topic),score).putInt(key()+":next",Math.min(topic+1,ids(chapter).length()-1)).remove(key()+":guided").apply();int finished=topic;stage=5;page("reinforce","Penguatan",name(chapter)+" · "+score+"%");text(field(material(),"theory"),17,WHITE,false);if(score<80)text("Ulangi materi untuk memperkuat pemahaman.",15,MUTED,false);button("Ulangi materi",()->{topic=finished;stage=0;lesson();});
-        int token=pageToken;Runnable next=()->{if(token!=pageToken)return;if(finished+1<ids(chapter).length()){topic=finished+1;stage=0;lesson();}else{selected.clear();selected.add(chapter);exam=true;limit=-1;startExam();}};button(finished+1<ids(chapter).length()?"Materi berikutnya":"Evaluasi akhir bab",next);if(spoken){ArrayList<HybridVoice.Part> parts=new ArrayList<>();HybridVoice.mixed(parts,field(material(),"theory"),HybridVoice.ID);voice.play(parts.toArray(new HybridVoice.Part[0]),bad->{if(token==pageToken)handler.postDelayed(next,1200);});}else handler.postDelayed(next,8000);}
+    void topicDone(){
+        exam=false;int correct=0;for(boolean b:marks)if(b)correct++;
+        int score=marks.isEmpty()?0:100*correct/marks.size();
+        prefs.edit().putInt(topicKey(chapter,topic),score).putInt(key()+":next",topic+1).remove(key()+":guided").apply();
+        int finished=topic;stage=5;
+        page("reinforce","Materi selesai",name(chapter)+" · "+score+"%");
+        text(field(material(),"theory"),17,WHITE,false);
+        if(score<80)text("Kamu bisa mengulang materi untuk memperkuat pemahaman.",15,MUTED,false);
+        button("Ulangi materi",()->{topic=finished;resetGuided();lesson();});
+        button(finished+1<ids(chapter).length()?"Materi berikutnya":"Selesaikan bab",()->{
+            if(finished+1<ids(chapter).length()){topic=finished+1;resetGuided();lesson();}
+            else chapterDone();
+        });
+        speak("Dengarkan penguatan",field(material(),"theory"),true,null);
+    }
+    void chapterDone(){
+        exam=false;prefs.edit().remove(key()+":guided").apply();
+        int completed=complete(chapter),total=ids(chapter).length();
+        page("guided_done",completed==total?"Bab selesai dipelajari":"Ringkasan belajar",name(chapter)+" · "+completed+"/"+total+" materi selesai");
+        int sum=0;for(int i=0;i<total;i++){
+            String k=topicKey(chapter,i);boolean done=prefs.contains(k);int score=prefs.getInt(k,0);
+            if(done)sum+=score;
+            text(title(source.get(ids(chapter).optString(i)))+" · "+(done?score+"%":"Belum dipelajari"),16,done?GREEN:MUTED,false);
+        }
+        if(completed>0)text("Rata-rata latihan: "+(sum/completed)+"%",22,GREEN,true);
+        if(completed<total)button("Lanjutkan materi yang belum dipelajari",this::resumeChapter);
+        else if(chapter+1<units.length())button("Lanjut bab berikutnya · "+name(chapter+1),()->{chapter++;resetGuided();topic=0;lesson();});
+        else text("Kamu telah mencapai bab terakhir jalur ini.",17,GREEN,true);
+        button("Ulangi bab",()->{resetGuided();topic=0;lesson();});
+        button("Daftar bab",()->chapters(false));
+    }
     void result(boolean saveHistory){int right=0;for(boolean b:marks)if(b)right++;final int pct=queue.isEmpty()?0:100*right/queue.size();prefs.edit().remove(path+":exam").apply();if(saveHistory)record(pct);page("result",pct>=80?"LULUS":"TIDAK LULUS",path+" · "+difficulty);text(pct+"%",56,pct>=80?GREEN:RED,true);text(right+" dari "+queue.size()+" benar",18,WHITE,false);String pose=pct>=80?"proud":"confused";ImageView art=new ImageView(this);art.setAdjustViewBounds(true);art.setScaleType(ImageView.ScaleType.FIT_CENTER);try(InputStream in=getAssets().open("hime/result_"+pose+".png")){art.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){try(InputStream in=new android.util.Base64InputStream(getAssets().open("voice_guide.b64"),android.util.Base64.DEFAULT)){art.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException e){}}art.setContentDescription("Kuro Hime "+pose);root.addView(art,new LinearLayout.LayoutParams(-1,dp(220)));String message=pct==100?"Sempurna!":pct>=80?"Selamat! Aku bangga padamu!":"Jangan menyerah. Kita belajar lagi, ya!";text(message,19,WHITE,true);
         if(pct<80)art.setOnClickListener(v->{try(InputStream in=getAssets().open("hime/result_encourage.png")){art.setImageBitmap(BitmapFactory.decodeStream(in));}catch(IOException ignored){}});int band=ZetaResults.band(right,queue.size()),variation=ZetaResults.pickVariation(rng,prefs.getInt("result:"+band,0));prefs.edit().putInt("result:"+band,variation).apply();HybridVoice.Part clip=HybridVoice.part(ZetaResults.path(band,variation),message,HybridVoice.ID);button("Dengarkan Kuro Hime",()->voice.play(clip));if(spoken&&saveHistory)voice.play(clip);
         TreeMap<Integer,int[]> breakdown=new TreeMap<>();for(int i=0;i<queue.size();i++){Q q=queue.get(i);int[] a=breakdown.computeIfAbsent(q.ch,k->new int[2]);a[1]++;if(marks.get(i))a[0]++;}for(Map.Entry<Integer,int[]> e:breakdown.entrySet())text(name(e.getKey())+": "+e.getValue()[0]+"/"+e.getValue()[1],18,e.getValue()[0]*100>=80*e.getValue()[1]?GREEN:RED,false);
@@ -108,8 +174,8 @@ public class BunpouActivity extends Activity {
     void record(int pct){try{JSONArray a=new JSONArray(prefs.getString(path+":history","[]"));JSONObject r=new JSONObject();r.put("date",System.currentTimeMillis());r.put("score",pct);r.put("difficulty",difficulty);r.put("questions",queue.size());a.put(r);prefs.edit().putString(path+":history",a.toString()).apply();}catch(Exception ignored){}}
     void history(){page("history","Progres dan riwayat",path);for(int ch=0;ch<units.length();ch++)text(name(ch)+": "+complete(ch)+"/"+ids(ch).length()+" materi ("+difficulty+")",15,WHITE,false);gap(15);text("Riwayat ujian",21,GREEN,true);try{JSONArray a=new JSONArray(prefs.getString(path+":history","[]"));for(int i=a.length()-1;i>=0;i--){JSONObject r=a.getJSONObject(i);text(android.text.format.DateFormat.format("dd MMM yyyy HH:mm",r.getLong("date"))+" · "+r.optString("difficulty")+" · "+r.optInt("score")+"% · "+r.optInt("questions")+" soal",15,WHITE,false);}}catch(Exception ignored){}}
     void save(String k){try{JSONObject st=new JSONObject();st.put("chapter",chapter);st.put("topic",topic);st.put("stage",stage);st.put("exam",exam);st.put("difficulty",difficulty);st.put("spoken",spoken);st.put("index",index);JSONArray items=new JSONArray();for(Q q:queue){JSONObject o=new JSONObject();o.put("qid",q.q.optString("id"));o.put("ch",q.ch);o.put("type",q.type);items.put(o);}st.put("queue",items);st.put("answers",new JSONArray(answers));st.put("marks",new JSONArray(marks));st.put("selected",new JSONArray(selected));prefs.edit().putString(k,st.toString()).apply();}catch(Exception ignored){}}
-    boolean restore(String k){String raw=prefs.getString(k,"");if(raw.isEmpty())return false;try{JSONObject st=new JSONObject(raw);chapter=st.getInt("chapter");topic=st.getInt("topic");stage=st.getInt("stage");exam=st.getBoolean("exam");difficulty=st.getString("difficulty");spoken=st.getBoolean("spoken");index=st.getInt("index");queue.clear();answers.clear();marks.clear();selected.clear();JSONArray u=st.getJSONArray("selected");for(int i=0;i<u.length();i++)selected.add(u.getInt(i));JSONArray a=st.getJSONArray("queue");for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String qid=o.getString("qid");if(!questions.containsKey(qid))return false;queue.add(new Q(questions.get(qid),questionTopics.get(qid),o.getInt("ch"),o.getString("type")));}a=st.getJSONArray("answers");for(int i=0;i<a.length();i++)answers.add(a.getString(i));a=st.getJSONArray("marks");for(int i=0;i<a.length();i++)marks.add(a.getBoolean(i));if(queue.isEmpty())lesson();else ask();return true;}catch(Exception e){return false;}}
-    @Override public void onBackPressed(){pageToken++;voice.stop();stopMic();switch(screen){case "home":finish();break;case "menu":home();break;case "chapter":case "summary":case "picker":chapters(false);break;case "lesson":case "feedback":case "reinforce":chapterMenu();break;case "question":if(exam)examSettings();else chapterMenu();break;case "review":result(false);break;default:menu();}}
+    boolean restore(String k){String raw=prefs.getString(k,"");if(raw.isEmpty())return false;try{JSONObject st=new JSONObject(raw);boolean guided=k.endsWith(":guided");if(guided&&(st.optBoolean("exam",true)||st.optInt("chapter",-1)!=chapter||st.optInt("topic",-1)<0||st.optInt("topic",-1)>=ids(chapter).length()||st.optInt("stage",-1)<0||st.optInt("stage",-1)>4))return false;chapter=st.getInt("chapter");topic=st.getInt("topic");stage=st.getInt("stage");exam=st.getBoolean("exam");difficulty=st.getString("difficulty");spoken=st.getBoolean("spoken");index=st.getInt("index");queue.clear();answers.clear();marks.clear();selected.clear();JSONArray u=st.getJSONArray("selected");for(int i=0;i<u.length();i++)selected.add(u.getInt(i));JSONArray a=st.getJSONArray("queue");for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String qid=o.getString("qid");if(!questions.containsKey(qid))return false;if(guided&&(o.getInt("ch")!=chapter||questionTopics.get(qid)!=material()||stage<3))return false;queue.add(new Q(questions.get(qid),questionTopics.get(qid),o.getInt("ch"),o.getString("type")));}a=st.getJSONArray("answers");for(int i=0;i<a.length();i++)answers.add(a.getString(i));a=st.getJSONArray("marks");for(int i=0;i<a.length();i++)marks.add(a.getBoolean(i));if(index<0||index>queue.size()||answers.size()!=index||marks.size()!=index)return false;if(queue.isEmpty()){if(!guided||stage>2)return false;lesson();}else ask();return true;}catch(Exception e){return false;}}
+    @Override public void onBackPressed(){pageToken++;voice.stop();stopMic();switch(screen){case "home":finish();break;case "menu":home();break;case "chapter":case "summary":case "picker":chapters(false);break;case "lesson":case "feedback":case "reinforce":case "guided_done":chapterMenu();break;case "question":if(exam)examSettings();else chapterMenu();break;case "review":result(false);break;default:menu();}}
     @Override protected void onPause(){pageToken++;voice.stop();stopMic();super.onPause();}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);voice.close();stopMic();super.onDestroy();}
 }
